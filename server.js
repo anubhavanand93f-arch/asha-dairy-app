@@ -1,99 +1,34 @@
-const express = require('express');
+require('dotenv').config();
 const path = require('path');
+const express = require('express');
 const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
 const app = express();
-app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
-
-const JWT_SECRET = process.env.JWT_SECRET || 'asha-dairy-secret-change-in-railway';
+const PORT = process.env.PORT || 3000;
+const JWT_SECRET = process.env.JWT_SECRET || 'asha-dairy-dev-secret-change-me';
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL && !process.env.DATABASE_URL.includes('localhost')
-    ? { rejectUnauthorized: false }
-    : false
+  ssl:
+    process.env.DATABASE_URL &&
+    !process.env.DATABASE_URL.includes('localhost') &&
+    !process.env.DATABASE_URL.includes('127.0.0.1')
+      ? { rejectUnauthorized: false }
+      : false,
 });
 
-async function initDB() {
-  if (!process.env.DATABASE_URL) {
-    console.warn('DATABASE_URL set nahi hai; DB tables skip kiye gaye.');
-    return;
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+// Auth & Role Middlewares
+function authMiddleware(req, res, next) {
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+  if (!token) {
+    return res.status(401).json({ error: 'Unauthorized' });
   }
-
-  // Users table (owner, admin, farmer)
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS users (
-      id SERIAL PRIMARY KEY,
-      username VARCHAR(60) UNIQUE NOT NULL,
-      password_hash TEXT NOT NULL,
-      role VARCHAR(20) NOT NULL CHECK (role IN ('owner', 'admin', 'farmer')),
-      name VARCHAR(150) NOT NULL,
-      farmer_code VARCHAR(50),
-      created_at TIMESTAMP DEFAULT NOW()
-    );
-  `);
-
-  // Milk rate settings (single row id=1)
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS settings (
-      id INT PRIMARY KEY,
-      milk_rate NUMERIC(10,2) NOT NULL DEFAULT 50.00
-    );
-  `);
-  await pool.query(`
-    INSERT INTO settings (id, milk_rate) VALUES (1, 50.00)
-    ON CONFLICT (id) DO NOTHING;
-  `);
-
-  // Products table (milk, cattlefeed, dairy products)
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS products (
-      id SERIAL PRIMARY KEY,
-      name VARCHAR(150) NOT NULL,
-      category VARCHAR(50) NOT NULL,
-      rate NUMERIC(10,2) NOT NULL,
-      unit VARCHAR(30) DEFAULT 'unit',
-      created_at TIMESTAMP DEFAULT NOW()
-    );
-  `);
-
-  // Milk collection records
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS milk_records (
-      id SERIAL PRIMARY KEY,
-      farmer_code VARCHAR(50) NOT NULL,
-      farmer_name VARCHAR(150) NOT NULL,
-      qty NUMERIC(10,2) NOT NULL,
-      rate NUMERIC(10,2) NOT NULL,
-      amount NUMERIC(10,2) NOT NULL,
-      entry_date DATE NOT NULL,
-      shift VARCHAR(20) NOT NULL,
-      added_by VARCHAR(60),
-      created_at TIMESTAMP DEFAULT NOW()
-    );
-  `);
-
-  // Default Owner account (username: owner, password: owner123)
-  const ownerCheck = await pool.query(`SELECT id FROM users WHERE role = 'owner' LIMIT 1`);
-  if (ownerCheck.rows.length === 0) {
-    const hash = await bcrypt.hash('owner123', 10);
-    await pool.query(
-      `INSERT INTO users (username, password_hash, role, name) VALUES ($1, $2, 'owner', $3)`,
-      ['owner', hash, 'ASHA Dairy Owner']
-    );
-    console.log('Default Owner created -> username: owner | password: owner123');
-  }
-}
-
-// Auth Middleware
-function auth(req, res, next) {
-  const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-  if (!token) return res.status(401).json({ error: 'Login required' });
-
   try {
     req.user = jwt.verify(token, JWT_SECRET);
     next();
@@ -102,212 +37,415 @@ function auth(req, res, next) {
   }
 }
 
-function allowRoles(...roles) {
+function requireRole(...roles) {
   return (req, res, next) => {
-    if (!roles.includes(req.user.role)) {
-      return res.status(403).json({ error: 'Access denied' });
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({ error: 'Forbidden' });
     }
     next();
   };
 }
 
-// --- LOGIN ---
+// Initialize Database Tables & Default Owner
+async function initDb() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS farmers (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      code TEXT UNIQUE,
+      phone TEXT,
+      created_at TIMESTAMP DEFAULT NOW()
+    );
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      id SERIAL PRIMARY KEY,
+      username TEXT UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'farmer')),
+      farmer_id INTEGER REFERENCES farmers(id) ON DELETE SET NULL,
+      created_at TIMESTAMP DEFAULT NOW()
+    );
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS products (
+      id SERIAL PRIMARY KEY,
+      name TEXT UNIQUE NOT NULL,
+      price NUMERIC(12,2) NOT NULL DEFAULT 0,
+      updated_at TIMESTAMP DEFAULT NOW()
+    );
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS milk_records (
+      id SERIAL PRIMARY KEY,
+      farmer_id INTEGER NOT NULL REFERENCES farmers(id) ON DELETE CASCADE,
+      record_date DATE NOT NULL,
+      shift TEXT NOT NULL CHECK (shift IN ('morning', 'evening')),
+      liters NUMERIC(10,2) NOT NULL CHECK (liters >= 0),
+      rate NUMERIC(10,2) NOT NULL CHECK (rate >= 0),
+      amount NUMERIC(12,2) NOT NULL CHECK (amount >= 0),
+      created_at TIMESTAMP DEFAULT NOW()
+    );
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS feed_deductions (
+      id SERIAL PRIMARY KEY,
+      farmer_id INTEGER NOT NULL REFERENCES farmers(id) ON DELETE CASCADE,
+      deduction_date DATE NOT NULL,
+      item_name TEXT NOT NULL DEFAULT 'Cattle Feed',
+      amount NUMERIC(12,2) NOT NULL CHECK (amount >= 0),
+      note TEXT,
+      created_at TIMESTAMP DEFAULT NOW()
+    );
+  `);
+
+  // Default Owner account (owner / owner123)
+  const existingOwner = await pool.query('SELECT id FROM users WHERE username = $1', ['owner']);
+  if (!existingOwner.rows.length) {
+    const hash = await bcrypt.hash('owner123', 10);
+    await pool.query(
+      'INSERT INTO users (username, password_hash, role) VALUES ($1, $2, $3)',
+      ['owner', hash, 'owner']
+    );
+  }
+
+  // Default Milk Rate product if missing
+  await pool.query(
+    `INSERT INTO products (name, price) VALUES ($1, $2) ON CONFLICT (name) DO NOTHING`,
+    ['Milk Rate', 50]
+  );
+}
+
+// Health check
+app.get('/api/health', async (_req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Login (supports username or farmer code)
 app.post('/api/login', async (req, res) => {
   try {
-    const username = (req.body.username || '').trim().toLowerCase();
-    const password = req.body.password || '';
-    const result = await pool.query(`SELECT * FROM users WHERE LOWER(username) = $1`, [username]);
-    const user = result.rows[0];
-    if (!user) return res.status(401).json({ error: 'Invalid username or password' });
+    const { username, password } = req.body || {};
+    if (!username || !password) {
+      return res.status(400).json({ error: 'Username and password are required' });
+    }
 
-    const ok = await bcrypt.compare(password, user.password_hash);
-    if (!ok) return res.status(401).json({ error: 'Invalid username or password' });
+    const { rows } = await pool.query(
+      `SELECT u.id, u.username, u.password_hash, u.role, u.farmer_id
+       FROM users u
+       LEFT JOIN farmers f ON f.id = u.farmer_id
+       WHERE LOWER(u.username) = LOWER($1) OR LOWER(f.code) = LOWER($1)
+       LIMIT 1`,
+      [String(username).trim()]
+    );
+
+    const user = rows[0];
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    const ok = await bcrypt.compare(String(password), user.password_hash);
+    if (!ok) {
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
 
     const payload = {
       id: user.id,
       username: user.username,
       role: user.role,
-      name: user.name,
-      farmer_code: user.farmer_code
+      farmer_id: user.farmer_id,
     };
     const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+
     res.json({ token, user: payload });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Login error' });
+    res.status(500).json({ error: err.message });
   }
 });
 
-// --- CURRENT USER ---
-app.get('/api/me', auth, (req, res) => res.json({ user: req.user }));
+// Current user
+app.get('/api/me', authMiddleware, (req, res) => {
+  res.json({ user: req.user });
+});
 
-// --- OWNER: Appoint new Admin ---
-app.post('/api/admins', auth, allowRoles('owner'), async (req, res) => {
+// Create Admin / Owner user
+app.post('/api/users', authMiddleware, requireRole('owner'), async (req, res) => {
   try {
-    const username = (req.body.username || '').trim().toLowerCase();
-    const name = (req.body.name || '').trim();
-    const password = req.body.password || '';
-    if (!username || !name || !password) {
-      return res.status(400).json({ error: 'Sabhi fields zaroori hain' });
+    const { username, password, role } = req.body || {};
+    if (!username || !password || !['owner', 'admin'].includes(role)) {
+      return res.status(400).json({ error: 'Valid username, password, and role are required' });
     }
-    const hash = await bcrypt.hash(password, 10);
-    const result = await pool.query(
-      `INSERT INTO users (username, password_hash, role, name)
-       VALUES ($1, $2, 'admin', $3)
-       RETURNING id, username, role, name`,
-      [username, hash, name]
+    const hash = await bcrypt.hash(String(password), 10);
+    const { rows } = await pool.query(
+      `INSERT INTO users (username, password_hash, role)
+       VALUES ($1, $2, $3)
+       RETURNING id, username, role, farmer_id`,
+      [String(username).trim(), hash, role]
     );
-    res.status(201).json(result.rows[0]);
+    res.status(201).json(rows[0]);
   } catch (err) {
-    if (err.code === '23505') return res.status(400).json({ error: 'Yeh username pehle se maujood hai' });
-    res.status(500).json({ error: 'Admin add nahi ho saka' });
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'Username already exists' });
+    }
+    res.status(500).json({ error: err.message });
   }
 });
 
-app.get('/api/admins', auth, allowRoles('owner'), async (req, res) => {
-  const result = await pool.query(
-    `SELECT id, username, name, created_at FROM users WHERE role = 'admin' ORDER BY id DESC`
-  );
-  res.json(result.rows);
-});
-
-// --- OWNER & ADMIN: Add / View Farmers ---
-app.post('/api/farmers', auth, allowRoles('owner', 'admin'), async (req, res) => {
+// Farmers
+app.get('/api/farmers', authMiddleware, async (req, res) => {
   try {
-    const code = (req.body.code || '').trim().toUpperCase();
-    const name = (req.body.name || '').trim();
-    const password = req.body.password || '1234';
-    if (!code || !name) return res.status(400).json({ error: 'Code aur Name zaroori hain' });
-
-    const hash = await bcrypt.hash(password, 10);
-    const result = await pool.query(
-      `INSERT INTO users (username, password_hash, role, name, farmer_code)
-       VALUES ($1, $2, 'farmer', $3, $4)
-       RETURNING id, username, name, farmer_code`,
-      [code.toLowerCase(), hash, name, code]
-    );
-    res.status(201).json(result.rows[0]);
+    if (req.user.role === 'farmer') {
+      const { rows } = await pool.query(
+        'SELECT id, name, code, phone FROM farmers WHERE id = $1',
+        [req.user.farmer_id]
+      );
+      return res.json(rows);
+    }
+    const { rows } = await pool.query('SELECT id, name, code, phone FROM farmers ORDER BY id DESC');
+    res.json(rows);
   } catch (err) {
-    if (err.code === '23505') return res.status(400).json({ error: 'Yeh Farmer Code pehle se hai' });
-    res.status(500).json({ error: 'Farmer add nahi ho saka' });
+    res.status(500).json({ error: err.message });
   }
 });
 
-app.get('/api/farmers', auth, allowRoles('owner', 'admin'), async (req, res) => {
-  const result = await pool.query(
-    `SELECT id, farmer_code AS code, name, username FROM users WHERE role = 'farmer' ORDER BY farmer_code ASC`
-  );
-  res.json(result.rows);
-});
-
-// --- MILK RATE ---
-app.get('/api/rate', auth, async (req, res) => {
-  const result = await pool.query(`SELECT milk_rate FROM settings WHERE id = 1`);
-  res.json({ milk_rate: parseFloat(result.rows[0]?.milk_rate || 50) });
-});
-
-app.put('/api/rate', auth, allowRoles('owner'), async (req, res) => {
-  const rate = parseFloat(req.body.milk_rate);
-  if (Number.isNaN(rate) || rate <= 0) return res.status(400).json({ error: 'Sahi rate daalo' });
-  await pool.query(`UPDATE settings SET milk_rate = $1 WHERE id = 1`, [rate]);
-  res.json({ milk_rate: rate });
-});
-
-// --- PRODUCTS (Owner adds/updates, everyone logged in can view) ---
-app.get('/api/products', auth, async (req, res) => {
-  const result = await pool.query(`SELECT id, name, category, rate, unit FROM products ORDER BY id DESC`);
-  res.json(result.rows);
-});
-
-app.post('/api/products', auth, allowRoles('owner'), async (req, res) => {
-  const name = (req.body.name || '').trim();
-  const category = (req.body.category || 'Dairy Product').trim();
-  const rate = parseFloat(req.body.rate);
-  const unit = (req.body.unit || 'kg').trim();
-  if (!name || Number.isNaN(rate) || rate <= 0) {
-    return res.status(400).json({ error: 'Product name aur sahi rate daalo' });
-  }
-  const result = await pool.query(
-    `INSERT INTO products (name, category, rate, unit) VALUES ($1, $2, $3, $4) RETURNING *`,
-    [name, category, rate, unit]
-  );
-  res.status(201).json(result.rows[0]);
-});
-
-app.delete('/api/products/:id', auth, allowRoles('owner'), async (req, res) => {
-  await pool.query(`DELETE FROM products WHERE id = $1`, [req.params.id]);
-  res.json({ success: true });
-});
-
-// --- MILK RECORDS ---
-app.get('/api/records', auth, async (req, res) => {
-  if (req.user.role === 'farmer') {
-    const result = await pool.query(
-      `SELECT id, farmer_code AS code, farmer_name AS name, qty, rate, amount,
-              TO_CHAR(entry_date, 'YYYY-MM-DD') AS date, shift
-       FROM milk_records
-       WHERE farmer_code = $1
-       ORDER BY id DESC`,
-      [req.user.farmer_code]
-    );
-    return res.json(result.rows);
-  }
-
-  const result = await pool.query(
-    `SELECT id, farmer_code AS code, farmer_name AS name, qty, rate, amount,
-            TO_CHAR(entry_date, 'YYYY-MM-DD') AS date, shift, added_by
-     FROM milk_records
-     ORDER BY id DESC`
-  );
-  res.json(result.rows);
-});
-
-app.post('/api/records', auth, allowRoles('owner', 'admin'), async (req, res) => {
+app.post('/api/farmers', authMiddleware, requireRole('owner', 'admin'), async (req, res) => {
   try {
-    const code = (req.body.code || '').trim().toUpperCase();
-    const qty = parseFloat(req.body.qty);
-    const date = req.body.date;
-    const shift = req.body.shift;
-    if (!code || !date || !shift || Number.isNaN(qty) || qty <= 0) {
-      return res.status(400).json({ error: 'Sabhi fields sahi bharo' });
+    const { name, code, phone, password } = req.body || {};
+    if (!name) {
+      return res.status(400).json({ error: 'Farmer name is required' });
+    }
+    const cleanCode = code ? String(code).trim() : null;
+    const { rows } = await pool.query(
+      `INSERT INTO farmers (name, code, phone)
+       VALUES ($1, $2, $3)
+       RETURNING id, name, code, phone`,
+      [String(name).trim(), cleanCode, phone ? String(phone).trim() : null]
+    );
+    const farmer = rows[0];
+
+    // Optional farmer login user if code is provided
+    if (cleanCode) {
+      const hash = await bcrypt.hash(String(password || '1234'), 10);
+      await pool.query(
+        `INSERT INTO users (username, password_hash, role, farmer_id)
+         VALUES ($1, $2, 'farmer', $3)
+         ON CONFLICT (username) DO NOTHING`,
+        [cleanCode, hash, farmer.id]
+      );
+    }
+
+    res.status(201).json(farmer);
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'Farmer code already exists' });
+    }
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Milk Records
+app.get('/api/milk-records', authMiddleware, async (req, res) => {
+  try {
+    if (req.user.role === 'farmer') {
+      const { rows } = await pool.query(
+        `SELECT m.id, m.farmer_id, f.name AS farmer_name, m.record_date::text AS record_date,
+                m.shift, m.liters, m.rate, m.amount
+         FROM milk_records m
+         JOIN farmers f ON f.id = m.farmer_id
+         WHERE m.farmer_id = $1
+         ORDER BY m.record_date DESC, m.id DESC
+         LIMIT 200`,
+        [req.user.farmer_id]
+      );
+      return res.json(rows);
+    }
+
+    const { rows } = await pool.query(
+      `SELECT m.id, m.farmer_id, f.name AS farmer_name, m.record_date::text AS record_date,
+              m.shift, m.liters, m.rate, m.amount
+       FROM milk_records m
+       JOIN farmers f ON f.id = m.farmer_id
+       ORDER BY m.record_date DESC, m.id DESC
+       LIMIT 200`
+    );
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/milk-records', authMiddleware, requireRole('owner', 'admin'), async (req, res) => {
+  try {
+    const { farmer_id, record_date, shift, liters, rate, amount } = req.body || {};
+    const shiftNorm = String(shift || '').toLowerCase();
+    if (!farmer_id || !record_date || !['morning', 'evening'].includes(shiftNorm)) {
+      return res.status(400).json({ error: 'farmer_id, record_date, and valid shift are required' });
+    }
+    const l = Number(liters);
+    const r = Number(rate);
+    const amt = amount !== undefined ? Number(amount) : Number((l * r).toFixed(2));
+
+    const { rows } = await pool.query(
+      `INSERT INTO milk_records (farmer_id, record_date, shift, liters, rate, amount)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, farmer_id, record_date::text AS record_date, shift, liters, rate, amount`,
+      [Number(farmer_id), record_date, shiftNorm, l, r, amt]
+    );
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Products & Rates
+app.get('/api/products', authMiddleware, async (_req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT id, name, price FROM products ORDER BY name ASC');
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/products', authMiddleware, requireRole('owner', 'admin'), async (req, res) => {
+  try {
+    const { name, price } = req.body || {};
+    if (!name || price === undefined) {
+      return res.status(400).json({ error: 'name and price are required' });
+    }
+    const { rows } = await pool.query(
+      `INSERT INTO products (name, price, updated_at)
+       VALUES ($1, $2, NOW())
+       ON CONFLICT (name) DO UPDATE SET price = EXCLUDED.price, updated_at = NOW()
+       RETURNING id, name, price`,
+      [String(name).trim(), Number(price)]
+    );
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Cattle Feed / Deduction (Minus)
+app.post('/api/feed-deductions', authMiddleware, requireRole('owner', 'admin'), async (req, res) => {
+  try {
+    const { farmer_id, deduction_date, item_name, amount, note } = req.body || {};
+    if (!farmer_id || !deduction_date || amount === undefined) {
+      return res.status(400).json({ error: 'farmer_id, deduction_date, and amount are required' });
+    }
+    const { rows } = await pool.query(
+      `INSERT INTO feed_deductions (farmer_id, deduction_date, item_name, amount, note)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, farmer_id, deduction_date::text AS deduction_date, item_name, amount, note`,
+      [
+        Number(farmer_id),
+        deduction_date,
+        item_name ? String(item_name).trim() : 'Cattle Feed',
+        Number(amount),
+        note ? String(note).trim() : '',
+      ]
+    );
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Date-range Statement + Morning/Evening pivot + Cattle Feed minus
+app.get('/api/statements/farmer', authMiddleware, async (req, res) => {
+  try {
+    const { farmer_id, from, to } = req.query;
+    if (!farmer_id || !from || !to) {
+      return res.status(400).json({ error: 'farmer_id, from, and to are required' });
+    }
+    if (req.user.role === 'farmer' && Number(req.user.farmer_id) !== Number(farmer_id)) {
+      return res.status(403).json({ error: 'Forbidden' });
     }
 
     const farmerRes = await pool.query(
-      `SELECT name FROM users WHERE role = 'farmer' AND farmer_code = $1 LIMIT 1`,
-      [code]
+      'SELECT id, name, code, phone FROM farmers WHERE id = $1',
+      [Number(farmer_id)]
     );
-    if (farmerRes.rows.length === 0) {
-      return res.status(404).json({ error: 'Farmer Code nahi mila. Pehle farmer add karein.' });
+    if (!farmerRes.rows.length) {
+      return res.status(404).json({ error: 'Farmer not found' });
     }
-    const farmerName = farmerRes.rows[0].name;
 
-    const rateRes = await pool.query(`SELECT milk_rate FROM settings WHERE id = 1`);
-    const rate = parseFloat(rateRes.rows[0]?.milk_rate || 50);
-    const amount = +(qty * rate).toFixed(2);
-
-    const result = await pool.query(
-      `INSERT INTO milk_records (farmer_code, farmer_name, qty, rate, amount, entry_date, shift, added_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING id, farmer_code AS code, farmer_name AS name, qty, rate, amount,
-                 TO_CHAR(entry_date, 'YYYY-MM-DD') AS date, shift, added_by`,
-      [code, farmerName, qty, rate, amount, date, shift, req.user.username]
+    const milkRes = await pool.query(
+      `SELECT record_date::text AS record_date, shift, liters, rate, amount
+       FROM milk_records
+       WHERE farmer_id = $1 AND record_date BETWEEN $2 AND $3
+       ORDER BY record_date ASC, shift ASC`,
+      [Number(farmer_id), from, to]
     );
-    res.status(201).json(result.rows[0]);
+
+    const feedRes = await pool.query(
+      `SELECT id, deduction_date::text AS deduction_date, item_name, amount, note
+       FROM feed_deductions
+       WHERE farmer_id = $1 AND deduction_date BETWEEN $2 AND $3
+       ORDER BY deduction_date ASC, id ASC`,
+      [Number(farmer_id), from, to]
+    );
+
+    const byDate = {};
+    let grossMilkAmount = 0;
+    let totalLiters = 0;
+
+    for (const r of milkRes.rows) {
+      if (!byDate[r.record_date]) {
+        byDate[r.record_date] = {
+          date: r.record_date,
+          morning: { liters: 0, amount: 0 },
+          evening: { liters: 0, amount: 0 },
+        };
+      }
+      const shiftKey = String(r.shift || '').toLowerCase() === 'evening' ? 'evening' : 'morning';
+      byDate[r.record_date][shiftKey].liters += Number(r.liters || 0);
+      byDate[r.record_date][shiftKey].amount += Number(r.amount || 0);
+      grossMilkAmount += Number(r.amount || 0);
+      totalLiters += Number(r.liters || 0);
+    }
+
+    const feedDeductionTotal = feedRes.rows.reduce((sum, f) => sum + Number(f.amount || 0), 0);
+    const netPayable = grossMilkAmount - feedDeductionTotal;
+
+    res.json({
+      farmer: farmerRes.rows[0],
+      from,
+      to,
+      rows: Object.values(byDate),
+      feedItems: feedRes.rows,
+      summary: {
+        totalLiters: Number(totalLiters.toFixed(2)),
+        grossMilkAmount: Number(grossMilkAmount.toFixed(2)),
+        feedDeductionTotal: Number(feedDeductionTotal.toFixed(2)),
+        netPayable: Number(netPayable.toFixed(2)),
+      },
+    });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Entry save nahi ho saki' });
+    res.status(500).json({ error: err.message });
   }
 });
 
-app.delete('/api/records/:id', auth, allowRoles('owner'), async (req, res) => {
-  await pool.query(`DELETE FROM milk_records WHERE id = $1`, [req.params.id]);
-  res.json({ success: true });
+// SPA fallback for frontend routes
+app.get('*', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-const PORT = process.env.PORT || 3000;
-initDB()
-  .then(() => app.listen(PORT, () => console.log(`Server running on port ${PORT}`)))
-  .catch(err => {
-    console.error('Startup error:', err);
+initDb()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`ASHA Dairy server running on port ${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error('Database initialization failed:', err);
     process.exit(1);
   });
