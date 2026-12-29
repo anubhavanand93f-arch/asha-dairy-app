@@ -389,10 +389,11 @@
           </div>
           <table>
             <thead>
-              <tr><th>Name</th><th>Rate / Price</th></tr>
+              <tr><th>Name</th><th>Rate / Price</th><th class="owner-col">Actions</th></tr>
             </thead>
             <tbody id="productsBody"></tbody>
           </table>
+          <div id="productMsg" class="msg"></div>
         </div>
 
         <div class="card">
@@ -641,9 +642,69 @@
     async function loadProducts() {
       const rows = await apiFetch('/api/products').catch(() => []);
       const list = Array.isArray(rows) ? rows : (rows.products || []);
-      document.getElementById('productsBody').innerHTML = list.map(p => `
-        <tr><td>${p.name}</td><td>₹${Number(p.price || p.rate || 0).toFixed(2)}</td></tr>
-      `).join('');
+      const isOwner = currentUser && currentUser.role === 'owner';
+      document.querySelector('#catalogTab .owner-col').classList.toggle('hidden', !isOwner);
+      document.getElementById('productsBody').replaceChildren(...list.map(p => productRow(p, isOwner)));
+    }
+
+    function productRow(p, isOwner) {
+      const tr = document.createElement('tr');
+      const price = Number(p.price || 0).toFixed(2);
+      tr.insertCell().textContent = p.name;
+      const priceCell = tr.insertCell();
+      priceCell.textContent = `₹${price}`;
+      if (!isOwner) return tr;
+
+      const actions = document.createElement('div');
+      actions.className = 'row';
+      tr.insertCell().append(actions);
+      const button = (label, className, onclick) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = label;
+        b.className = className;
+        b.onclick = onclick;
+        return b;
+      };
+
+      actions.append(button('Change Price', 'secondary', () => {
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.step = '0.01';
+        input.min = '0';
+        input.value = price;
+        input.style.width = '110px';
+        input.setAttribute('aria-label', `New price for ${p.name}`);
+        const save = () => productAction(p.id, {
+          method: 'PUT',
+          body: JSON.stringify({ price: input.value })
+        });
+        input.onkeydown = e => {
+          if (e.key === 'Enter') save();
+          if (e.key === 'Escape') loadProducts();
+        };
+        priceCell.replaceChildren(input);
+        actions.replaceChildren(button('Save', '', save), button('Cancel', 'secondary', loadProducts));
+        input.select();
+      }));
+
+      if (p.name !== 'Milk Rate') {
+        actions.append(button('Remove', 'danger', () => {
+          if (confirm(`Remove "${p.name}" from products?`)) productAction(p.id, { method: 'DELETE' });
+        }));
+      }
+      return tr;
+    }
+
+    async function productAction(id, options) {
+      const msg = document.getElementById('productMsg');
+      msg.textContent = '';
+      try {
+        await apiFetch(`/api/products/${id}`, options);
+        await loadProducts();
+      } catch (err) {
+        msg.textContent = err.message;
+      }
     }
 
     async function addProduct() {
