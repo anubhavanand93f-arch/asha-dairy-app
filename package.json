@@ -1,7 +1,7 @@
 {
   "name": "asha-dairy-app",
   "version": "1.0.0",
-  "description": "ASHA Dairy Products management portal with role-based auth, milk records, cattle feed deductions, and printable statements",
+  "description": "ASHA Dairy Products management portal with cookie/JWT auth, milk records, cattle feed deductions, and printable statements",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
