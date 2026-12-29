@@ -8,6 +8,7 @@ const jwt = require('jsonwebtoken');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'asha-dairy-dev-secret-change-me';
+const COOKIE_NAME = 'asha_session';
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -19,37 +20,51 @@ const pool = new Pool({
       : false,
 });
 
+app.set('trust proxy', 1);
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Auth & Role Middlewares
-// Routes a user may still call before choosing their own password
-const ALLOWED_BEFORE_PASSWORD_CHANGE = ['/api/me', '/api/change-password'];
+// Parse cookies without needing extra dependencies
+function getCookies(req) {
+  const header = req.headers.cookie || '';
+  return Object.fromEntries(
+    header
+      .split(';')
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => {
+        const idx = part.indexOf('=');
+        if (idx === -1) return [part, ''];
+        const key = part.slice(0, idx);
+        const val = part.slice(idx + 1);
+        try {
+          return [key, decodeURIComponent(val)];
+        } catch {
+          return [key, val];
+        }
+      })
+  );
+}
 
-async function authMiddleware(req, res, next) {
+function isHttps(req) {
+  return req.secure || req.headers['x-forwarded-proto'] === 'https';
+}
+
+// Auth & Role Middlewares (supports Cookie + Bearer token)
+function authMiddleware(req, res, next) {
   const authHeader = req.headers.authorization || '';
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+  const cookies = getCookies(req);
+  const token = cookies[COOKIE_NAME] || bearerToken || '';
+
   if (!token) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
   try {
     req.user = jwt.verify(token, JWT_SECRET);
+    next();
   } catch {
     return res.status(401).json({ error: 'Invalid or expired token' });
-  }
-  try {
-    // Read from the database so that older tokens are also held to the rule
-    const { rows } = await pool.query('SELECT must_change_password FROM users WHERE id = $1', [req.user.id]);
-    if (!rows.length) {
-      return res.status(401).json({ error: 'Invalid or expired token' });
-    }
-    req.user.must_change_password = rows[0].must_change_password;
-    if (req.user.must_change_password && !ALLOWED_BEFORE_PASSWORD_CHANGE.includes(req.path)) {
-      return res.status(403).json({ error: 'Please change your password first' });
-    }
-    next();
-  } catch (err) {
-    res.status(500).json({ error: err.message });
   }
 }
 
@@ -84,11 +99,6 @@ async function initDb() {
       created_at TIMESTAMP DEFAULT NOW()
     );
   `);
-
-  // Every new and existing user has to set their own password once
-  await pool.query(
-    'ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT TRUE'
-  );
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS products (
@@ -151,7 +161,7 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
-// Login (supports username or farmer code)
+// Login (supports username or farmer code + sets HttpOnly session cookie)
 app.post('/api/login', async (req, res) => {
   try {
     const { username, password } = req.body || {};
@@ -160,7 +170,7 @@ app.post('/api/login', async (req, res) => {
     }
 
     const { rows } = await pool.query(
-      `SELECT u.id, u.username, u.password_hash, u.role, u.farmer_id, u.must_change_password
+      `SELECT u.id, u.username, u.password_hash, u.role, u.farmer_id
        FROM users u
        LEFT JOIN farmers f ON f.id = u.farmer_id
        WHERE LOWER(u.username) = LOWER($1) OR LOWER(f.code) = LOWER($1)
@@ -186,40 +196,34 @@ app.post('/api/login', async (req, res) => {
     };
     const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
 
-    res.json({ token, user: { ...payload, must_change_password: user.must_change_password } });
+    res.cookie(COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: isHttps(req),
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+      path: '/',
+    });
+
+    res.json({ token, user: payload });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+// Logout
+app.post('/api/logout', (req, res) => {
+  res.clearCookie(COOKIE_NAME, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isHttps(req),
+    path: '/',
+  });
+  res.json({ ok: true });
 });
 
 // Current user
 app.get('/api/me', authMiddleware, (req, res) => {
   res.json({ user: req.user });
-});
-
-// Change own password
-app.post('/api/change-password', authMiddleware, async (req, res) => {
-  try {
-    const current = String((req.body || {}).current_password || '');
-    const next = String((req.body || {}).new_password || '');
-    if (next.length < 8) {
-      return res.status(400).json({ error: 'New password must be at least 8 characters' });
-    }
-    if (next === current) {
-      return res.status(400).json({ error: 'New password must be different from the current one' });
-    }
-    const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1', [req.user.id]);
-    if (!rows.length || !(await bcrypt.compare(current, rows[0].password_hash))) {
-      return res.status(400).json({ error: 'Current password is wrong' });
-    }
-    await pool.query(
-      'UPDATE users SET password_hash = $1, must_change_password = FALSE WHERE id = $2',
-      [await bcrypt.hash(next, 10), req.user.id]
-    );
-    res.json({ ok: true });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
 });
 
 // Create Admin / Owner user
@@ -277,7 +281,6 @@ app.post('/api/farmers', authMiddleware, requireRole('owner', 'admin'), async (r
     );
     const farmer = rows[0];
 
-    // Optional farmer login user if code is provided
     if (cleanCode) {
       const hash = await bcrypt.hash(String(password || '1234'), 10);
       await pool.query(
@@ -495,3 +498,4 @@ initDb()
     console.error('Database initialization failed:', err);
     process.exit(1);
   });
+
