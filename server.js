@@ -23,7 +23,10 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Auth & Role Middlewares
-function authMiddleware(req, res, next) {
+// Routes a user may still call before choosing their own password
+const ALLOWED_BEFORE_PASSWORD_CHANGE = ['/api/me', '/api/change-password'];
+
+async function authMiddleware(req, res, next) {
   const authHeader = req.headers.authorization || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
   if (!token) {
@@ -31,9 +34,22 @@ function authMiddleware(req, res, next) {
   }
   try {
     req.user = jwt.verify(token, JWT_SECRET);
-    next();
   } catch {
     return res.status(401).json({ error: 'Invalid or expired token' });
+  }
+  try {
+    // Read from the database so that older tokens are also held to the rule
+    const { rows } = await pool.query('SELECT must_change_password FROM users WHERE id = $1', [req.user.id]);
+    if (!rows.length) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+    req.user.must_change_password = rows[0].must_change_password;
+    if (req.user.must_change_password && !ALLOWED_BEFORE_PASSWORD_CHANGE.includes(req.path)) {
+      return res.status(403).json({ error: 'Please change your password first' });
+    }
+    next();
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 }
 
@@ -68,6 +84,11 @@ async function initDb() {
       created_at TIMESTAMP DEFAULT NOW()
     );
   `);
+
+  // Every new and existing user has to set their own password once
+  await pool.query(
+    'ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT TRUE'
+  );
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS products (
@@ -139,7 +160,7 @@ app.post('/api/login', async (req, res) => {
     }
 
     const { rows } = await pool.query(
-      `SELECT u.id, u.username, u.password_hash, u.role, u.farmer_id
+      `SELECT u.id, u.username, u.password_hash, u.role, u.farmer_id, u.must_change_password
        FROM users u
        LEFT JOIN farmers f ON f.id = u.farmer_id
        WHERE LOWER(u.username) = LOWER($1) OR LOWER(f.code) = LOWER($1)
@@ -165,7 +186,7 @@ app.post('/api/login', async (req, res) => {
     };
     const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
 
-    res.json({ token, user: payload });
+    res.json({ token, user: { ...payload, must_change_password: user.must_change_password } });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -174,6 +195,31 @@ app.post('/api/login', async (req, res) => {
 // Current user
 app.get('/api/me', authMiddleware, (req, res) => {
   res.json({ user: req.user });
+});
+
+// Change own password
+app.post('/api/change-password', authMiddleware, async (req, res) => {
+  try {
+    const current = String((req.body || {}).current_password || '');
+    const next = String((req.body || {}).new_password || '');
+    if (next.length < 8) {
+      return res.status(400).json({ error: 'New password must be at least 8 characters' });
+    }
+    if (next === current) {
+      return res.status(400).json({ error: 'New password must be different from the current one' });
+    }
+    const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1', [req.user.id]);
+    if (!rows.length || !(await bcrypt.compare(current, rows[0].password_hash))) {
+      return res.status(400).json({ error: 'Current password is wrong' });
+    }
+    await pool.query(
+      'UPDATE users SET password_hash = $1, must_change_password = FALSE WHERE id = $2',
+      [await bcrypt.hash(next, 10), req.user.id]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // Create Admin / Owner user
