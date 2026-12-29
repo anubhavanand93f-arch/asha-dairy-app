@@ -128,26 +128,6 @@
     }
     .hidden { display: none !important; }
 
-    /* Login screen */
-    body.auth { background: #f0f4f8; color: #333; padding: 16px; font-family: 'Segoe UI', sans-serif; }
-    body.auth .topbar, body:not(.auth) .auth-only { display: none !important; }
-    body.auth .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 22px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); position: relative; }
-    .lang-switch { position: absolute; top: 14px; right: 14px; display: flex; gap: 4px; background: #eaf2f8; padding: 3px; border-radius: 20px; }
-    .lang-switch button { background: transparent; color: #1a5276; padding: 5px 11px; border-radius: 16px; font-size: 12px; }
-    .lang-switch button:hover { background: #d4e6f1; }
-    .lang-switch button.active { background: #27ae60; color: #fff; }
-    .auth-header { text-align: center; margin: 34px 0 18px; padding-bottom: 12px; border-bottom: 2px solid #eaf2f8; }
-    .auth-header img { width: 92px; height: 92px; object-fit: cover; border-radius: 50%; border: 3px solid #27ae60; margin-bottom: 8px; }
-    .auth-header h2 { margin: 0; color: #1a1a1a; font-size: 22px; }
-    .auth-header p { margin: 0; color: #27ae60; font-size: 13px; font-weight: 600; }
-    body.auth #loginSection, body.auth #passwordSection { max-width: 360px; margin: 10px auto; background: #f9fbfd; border-color: #e1e8ed; box-shadow: none; }
-    body.auth .card h2 { font-size: 16px; color: #1a5276; margin: 0 0 12px; }
-    body.auth form { display: flex; flex-direction: column; gap: 12px; }
-    body.auth label { font-size: 13px; font-weight: 600; color: #444; display: flex; flex-direction: column; gap: 4px; }
-    body.auth input { border-color: #ccc; border-radius: 6px; }
-    body.auth form button, body.auth #passwordSection > button { background: #27ae60; border-radius: 6px; padding: 10px 14px; }
-    body.auth form button.secondary, body.auth #passwordSection > button.secondary { background: #34495e; }
-
     /* Printable Statement Slip */
     #printableSlip {
       background: #fff;
@@ -201,7 +181,7 @@
     }
   </style>
 </head>
-<body class="auth">
+<body>
   <header class="topbar no-print">
     <div class="brand">
       <img src="/asha.jpg" alt="ASHA Dairy Logo" onerror="this.style.display='none'" />
@@ -213,53 +193,20 @@
     <div class="row">
       <button type="button" class="secondary" onclick="setLang('en')">English</button>
       <button type="button" class="secondary" onclick="setLang('hi')">हिंदी</button>
-      <button type="button" class="secondary hidden" id="changePassBtn" onclick="showPasswordForm(false)">Change Password</button>
       <button type="button" class="danger hidden" id="logoutBtn" onclick="logout()">Logout</button>
     </div>
   </header>
 
   <main class="container">
-    <!-- LOGIN HEADER -->
-    <div class="auth-only">
-      <div class="lang-switch">
-        <button type="button" data-lang="en" class="active" onclick="setLang('en')">English</button>
-        <button type="button" data-lang="hi" onclick="setLang('hi')">हिंदी</button>
-      </div>
-      <div class="auth-header">
-        <img src="/asha.jpg" alt="ASHA Dairy Products" onerror="this.style.display='none'" />
-        <h2>ASHA DAIRY PRODUCTS</h2>
-        <p id="t_authSubtitle">Dairy Management Portal</p>
-      </div>
-    </div>
-
     <!-- LOGIN CARD -->
-    <section class="card" id="loginSection">
-      <h2 id="t_login">Login</h2>
-      <form onsubmit="event.preventDefault(); login()">
-        <label><span id="t_user">Username / Farmer Code</span>
-          <input id="loginUsername" type="text" placeholder="owner / admin / K101" autocomplete="username" required />
-        </label>
-        <label><span id="t_pass">Password</span>
-          <input id="loginPassword" type="password" autocomplete="current-password" required />
-        </label>
-        <button id="loginBtn" type="submit">Login</button>
-      </form>
+    <section class="card" id="loginSection" style="max-width:440px; margin:36px auto;">
+      <h2 id="t_login" style="margin-top:0;">Login</h2>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <input id="loginUsername" type="text" placeholder="Username / Farmer Code" autocomplete="username" />
+        <input id="loginPassword" type="password" placeholder="Password" autocomplete="current-password" />
+        <button id="loginBtn" type="button" onclick="login()">Login</button>
+      </div>
       <div id="loginMsg" class="msg"></div>
-    </section>
-
-    <!-- CHANGE PASSWORD CARD -->
-    <section class="card hidden no-print" id="passwordSection" style="max-width:440px; margin:36px auto;">
-      <h2 id="t_changePass" style="margin-top:0;">Change Password</h2>
-      <p id="t_mustChange" class="hidden">Please set your own password to continue.</p>
-      <form onsubmit="changePassword(event)" style="display:flex; flex-direction:column; gap:10px;">
-        <input id="currentPassword" type="password" placeholder="Current Password" autocomplete="current-password" required />
-        <input id="newPassword" type="password" placeholder="New Password (min 8 characters)" autocomplete="new-password" minlength="8" required />
-        <input id="confirmPassword" type="password" placeholder="Confirm New Password" autocomplete="new-password" minlength="8" required />
-        <button id="savePasswordBtn" type="submit">Save Password</button>
-        <button id="cancelPasswordBtn" type="button" class="secondary" onclick="showApp()">Cancel</button>
-      </form>
-      <div id="passwordMsg" class="msg"></div>
-      <button type="button" class="secondary auth-only" onclick="logout()">Logout</button>
     </section>
 
     <!-- APP DASHBOARD -->
@@ -268,9 +215,9 @@
         <div class="row" style="justify-content:space-between;">
           <div id="sessionInfo"><strong>Logged in</strong></div>
           <div class="tabs">
-            <button type="button" class="active" data-tab="milkTab" onclick="switchTab('milkTab', this)">Milk & Farmers</button>
-            <button type="button" data-tab="billingTab" onclick="switchTab('billingTab', this)">Billing & Feed Slip</button>
-            <button type="button" data-tab="catalogTab" id="catalogTabBtn" onclick="switchTab('catalogTab', this)">Rates & Users</button>
+            <button type="button" class="active" data-tab="milkTab" onclick="switchTab('milkTab', this)">Milk &amp; Farmers</button>
+            <button type="button" data-tab="billingTab" onclick="switchTab('billingTab', this)">Billing &amp; Feed Slip</button>
+            <button type="button" data-tab="catalogTab" id="catalogTabBtn" onclick="switchTab('catalogTab', this)">Rates &amp; Users</button>
           </div>
         </div>
       </div>
@@ -283,7 +230,7 @@
             <input id="fName" placeholder="Farmer Name" />
             <input id="fCode" placeholder="Code (e.g. F01)" />
             <input id="fPhone" placeholder="Phone" />
-            <button onclick="addFarmer()">Save Farmer</button>
+            <button type="button" onclick="addFarmer()">Save Farmer</button>
           </div>
           <div id="farmerMsg" class="msg"></div>
         </div>
@@ -299,7 +246,7 @@
             </select>
             <input id="mLiters" type="number" step="0.01" placeholder="Liters" />
             <input id="mRate" type="number" step="0.01" placeholder="Rate / L" />
-            <button onclick="addMilkRecord()">Add Milk</button>
+            <button type="button" onclick="addMilkRecord()">Add Milk</button>
           </div>
           <div id="milkMsg" class="msg"></div>
         </div>
@@ -325,12 +272,12 @@
       <!-- TAB 2: BILLING, CATTLE FEED MINUS & PRINTABLE SLIP -->
       <div id="billingTab" class="hidden">
         <div class="card no-print">
-          <h3>Farmer Date-Range Payment & Printable Slip</h3>
+          <h3>Farmer Date-Range Payment &amp; Printable Slip</h3>
           <div class="row" style="margin-bottom:10px;">
             <select id="billFarmerSelect"></select>
             <label>From: <input id="billFrom" type="date" /></label>
             <label>To: <input id="billTo" type="date" /></label>
-            <button onclick="loadStatement()">एक क्लिक में हिसाब देखें</button>
+            <button type="button" onclick="loadStatement()">एक क्लिक में हिसाब देखें</button>
             <button type="button" class="secondary" onclick="window.print()">Print Slip</button>
           </div>
 
@@ -342,7 +289,7 @@
             <input id="feedAmount" type="number" step="0.01" placeholder="Amount (₹)" />
             <input id="feedDate" type="date" />
             <input id="feedNote" type="text" placeholder="Note (optional)" />
-            <button onclick="addFeedDeduction()">Feed Minus जोड़ें</button>
+            <button type="button" onclick="addFeedDeduction()">Feed Minus जोड़ें</button>
           </div>
           <div id="billingMsg" class="msg"></div>
         </div>
@@ -381,11 +328,11 @@
       <!-- TAB 3: RATES & USERS -->
       <div id="catalogTab" class="grid-2 hidden no-print">
         <div class="card">
-          <h3>Products & Milk Rate</h3>
+          <h3>Products &amp; Milk Rate</h3>
           <div class="row">
             <input id="pName" placeholder="Product Name (e.g. Milk Rate)" />
             <input id="pPrice" type="number" step="0.01" placeholder="Price / Rate" />
-            <button onclick="addProduct()">Save Product</button>
+            <button type="button" onclick="addProduct()">Save Product</button>
           </div>
           <table>
             <thead>
@@ -404,7 +351,7 @@
               <option value="admin">Admin</option>
               <option value="owner">Owner</option>
             </select>
-            <button onclick="createUser()">Create User</button>
+            <button type="button" onclick="createUser()">Create User</button>
           </div>
           <div id="userMsg" class="msg"></div>
         </div>
@@ -417,45 +364,23 @@
       en: {
         title: 'ASHA DAIRY PRODUCTS',
         subtitle: 'Dairy Management Portal',
-        login: 'Login',
-        user: 'Username / Farmer Code',
-        pass: 'Password',
-        loginBtn: 'Login',
-        changePass: 'Change Password',
-        mustChange: 'Please set your own password to continue.'
+        login: 'Login'
       },
       hi: {
         title: 'आशा डेयरी प्रोडक्ट्स',
         subtitle: 'डेयरी प्रबंधन पोर्टल',
-        login: 'लॉगिन करें',
-        user: 'यूज़रनेम / किसान कोड',
-        pass: 'पासवर्ड',
-        loginBtn: 'लॉगिन',
-        changePass: 'पासवर्ड बदलें',
-        mustChange: 'आगे बढ़ने के लिए अपना नया पासवर्ड बनाएं।'
+        login: 'लॉगिन'
       }
     };
 
     let currentUser = null;
     let farmersCache = [];
 
-    function getToken() { return localStorage.getItem('asha_token') || ''; }
-    function setToken(t) { localStorage.setItem('asha_token', t); }
-
     function setLang(lang) {
       const dict = I18N[lang] || I18N.en;
       document.getElementById('t_title').textContent = dict.title;
       document.getElementById('t_subtitle').textContent = dict.subtitle;
       document.getElementById('t_login').textContent = dict.login;
-      document.getElementById('t_authSubtitle').textContent = dict.subtitle;
-      document.getElementById('t_user').textContent = dict.user;
-      document.getElementById('t_pass').textContent = dict.pass;
-      document.getElementById('loginBtn').textContent = dict.loginBtn;
-      document.querySelectorAll('.lang-switch button').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
-      localStorage.setItem('asha_lang', lang);
-      document.getElementById('t_changePass').textContent = dict.changePass;
-      document.getElementById('t_mustChange').textContent = dict.mustChange;
-      document.getElementById('changePassBtn').textContent = dict.changePass;
     }
 
     function switchTab(tabId, btn) {
@@ -468,12 +393,13 @@
 
     async function apiFetch(url, options = {}) {
       const headers = Object.assign({}, options.headers || {});
-      const token = getToken();
-      if (token) headers.Authorization = `Bearer ${token}`;
       if (options.body && !headers['Content-Type']) {
         headers['Content-Type'] = 'application/json';
       }
-      const res = await fetch(url, Object.assign({}, options, { headers }));
+      const res = await fetch(url, Object.assign({}, options, {
+        headers,
+        credentials: 'include'
+      }));
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
       return data;
@@ -489,63 +415,22 @@
           method: 'POST',
           body: JSON.stringify({ username, password })
         });
-        setToken(data.token);
-        currentUser = data.user || { username, role: data.role || 'owner' };
-        showApp();
-      } catch (err) {
-        msg.textContent = err.message;
-      }
-    }
-
-    function logout() {
-      localStorage.removeItem('asha_token');
-      currentUser = null;
-      document.body.classList.add('auth');
-      document.getElementById('appSection').classList.add('hidden');
-      document.getElementById('loginSection').classList.remove('hidden');
-      document.getElementById('logoutBtn').classList.add('hidden');
-      document.getElementById('changePassBtn').classList.add('hidden');
-      document.getElementById('passwordSection').classList.add('hidden');
-      document.getElementById('loginPassword').value = '';
-    }
-
-    function showPasswordForm(forced) {
-      document.body.classList.toggle('auth', forced);
-      ['loginSection', 'appSection', 'changePassBtn'].forEach(id => document.getElementById(id).classList.add('hidden'));
-      document.getElementById('passwordSection').classList.remove('hidden');
-      document.getElementById('logoutBtn').classList.remove('hidden');
-      document.getElementById('t_mustChange').classList.toggle('hidden', !forced);
-      document.getElementById('cancelPasswordBtn').classList.toggle('hidden', forced);
-      ['currentPassword', 'newPassword', 'confirmPassword'].forEach(id => document.getElementById(id).value = '');
-      document.getElementById('passwordMsg').textContent = '';
-    }
-
-    async function changePassword(event) {
-      event.preventDefault();
-      const msg = document.getElementById('passwordMsg');
-      const current_password = document.getElementById('currentPassword').value;
-      const new_password = document.getElementById('newPassword').value;
-      if (new_password !== document.getElementById('confirmPassword').value) {
-        msg.textContent = 'New passwords do not match';
-        return;
-      }
-      try {
-        await apiFetch('/api/change-password', {
-          method: 'POST',
-          body: JSON.stringify({ current_password, new_password })
-        });
-        currentUser.must_change_password = false;
+        currentUser = data.user || { username, role: 'owner' };
         await showApp();
       } catch (err) {
         msg.textContent = err.message;
       }
     }
 
+    async function logout() {
+      await apiFetch('/api/logout', { method: 'POST' }).catch(() => {});
+      currentUser = null;
+      document.getElementById('appSection').classList.add('hidden');
+      document.getElementById('loginSection').classList.remove('hidden');
+      document.getElementById('logoutBtn').classList.add('hidden');
+    }
+
     async function showApp() {
-      if (currentUser.must_change_password) return showPasswordForm(true);
-      document.body.classList.remove('auth');
-      document.getElementById('passwordSection').classList.add('hidden');
-      document.getElementById('changePassBtn').classList.remove('hidden');
       document.getElementById('loginSection').classList.add('hidden');
       document.getElementById('appSection').classList.remove('hidden');
       document.getElementById('logoutBtn').classList.remove('hidden');
@@ -749,14 +634,16 @@
       }
     }
 
-    setLang(localStorage.getItem('asha_lang') || 'en');
-
-    if (getToken()) {
-      apiFetch('/api/me').then(me => {
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        const me = await apiFetch('/api/me');
         currentUser = me.user || me;
-        showApp();
-      }).catch(() => logout());
-    }
+        await showApp();
+      } catch {
+        // Not logged in yet
+      }
+    });
   </script>
 </body>
 </html>
+
