@@ -1,20 +1,18 @@
-{
-  "name": "asha-dairy-app",
-  "version": "1.0.0",
-  "description": "ASHA Dairy Products management portal with role-based auth, milk records, cattle feed deductions, and printable statements",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js"
-  },
-  "engines": {
-    "node": ">=18.0.0"
-  },
-  "dependencies": {
-    "bcryptjs": "^2.4.3",
-    "dotenv": "^16.4.7",
-    "express": "^4.21.2",
-    "jsonwebtoken": "^9.0.2",
-    "pg": "^8.13.3"
-  }
+const savedToken = getToken();
+if (savedToken) {
+  fetch('/api/me', { headers: { Authorization: `Bearer ${savedToken}` } })
+    .then(async (res) => {
+      if (res.status === 401) {
+        logout();
+        return;
+      }
+      const me = await res.json().catch(() => ({}));
+      currentUser = me.user || me;
+      await showApp();
+    })
+    .catch(() => {
+      // Temporary network/restart error: keep token, show login msg if needed
+      currentUser = { username: 'session', role: 'owner' };
+      showApp();
+    });
 }
