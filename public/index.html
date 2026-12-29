@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ASHA Dairy Products</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+    body { background: #f0f4f8; color: #333; padding: 16px; }
+    .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 22px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); position: relative; }
+    .lang-switch { position: absolute; top: 14px; right: 14px; display: flex; gap: 4px; background: #eaf2f8; padding: 3px; border-radius: 20px; }
+    .lang-btn { border: none; background: transparent; padding: 5px 11px; border-radius: 16px; font-size: 12px; font-weight: 600; cursor: pointer; color: #1a5276; }
+    .lang-btn.active { background: #27ae60; color: #fff; }
+    .header { text-align: center; margin: 10px 0 18px; padding-bottom: 12px; border-bottom: 2px solid #eaf2f8; }
+    .brand-logo { width: 92px; height: 92px; object-fit: cover; border-radius: 50%; border: 3px solid #27ae60; margin-bottom: 8px; }
+    .header h2 { color: #1a1a1a; font-size: 22px; }
+    .header p { color: #27ae60; font-size: 13px; font-weight: 600; }
+    .card { background: #f9fbfd; border: 1px solid #e1e8ed; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    .card h3 { font-size: 16px; color: #1a5276; margin-bottom: 12px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+    .form-group { display: flex; flex-direction: column; }
+    label { font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #444; }
+    input, select { padding: 9px 11px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
+    button.primary { background: #27ae60; color: #fff; border: none; padding: 10px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    button.primary:hover { background: #219150; }
+    button.danger { background: #e74c3c; color: #fff; border: none; padding: 5px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; }
+    button.logout { background: #34495e; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; background: #eaf2f8; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; }
+    .summary { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; background: #e8f8f5; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-weight: 700; color: #145a32; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+    th { background: #1a1a1a; color: #fff; }
+    .msg { font-size: 13px; margin-top: 8px; min-height: 18px; }
+    .msg.err { color: #c0392b; }
+    .msg.ok { color: #1e8449; }
+    .hidden { display: none; }
+    .login-box { max-width: 360px; margin: 10px auto; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="lang-switch">
+    <button class="lang-btn active" id="btnEn" onclick="setLang('en')">English</button>
+    <button class="lang-btn" id="btnHi" onclick="setLang('hi')">हिंदी</button>
+  </div>
+
+  <div class="header">
+    <img src="asha.jpg" alt="ASHA Dairy Products" class="brand-logo">
+    <h2>ASHA DAIRY PRODUCTS</h2>
+    <p id="subTitle">Dairy Management Portal</p>
+  </div>
+
+  <!-- LOGIN VIEW -->
+  <div id="loginView" class="card login-box">
+    <h3 id="loginTitle">Login</h3>
+    <form id="loginForm" class="form-grid" style="grid-template-columns: 1fr;">
+      <div class="form-group">
+        <label id="lblUser">Username / Farmer Code</label>
+        <input type="text" id="loginUser" placeholder="owner / admin / K101" required>
+      </div>
+      <div class="form-group">
+        <label id="lblPass">Password</label>
+        <input type="password" id="loginPass" required>
+      </div>
+      <button type="submit" class="primary" id="btnLogin">Login</button>
+      <div id="loginMsg" class="msg err"></div>
+    </form>
+  </div>
+
+  <!-- APP VIEW -->
+  <div id="appView" class="hidden">
+    <div class="topbar">
+      <span id="welcomeText"></span>
+      <button class="logout" onclick="logout()" id="btnLogout">Logout</button>
+    </div>
+
+    <!-- OWNER ONLY: Rate & Appoint Admin & Add Products -->
+    <div id="ownerPanel" class="hidden">
+      <div class="card">
+        <h3 id="rateHeading">Milk Rate Setting (₹/L)</h3>
+        <form id="rateForm" class="form-grid">
+          <div class="form-group">
+            <label id="lblMilkRate">Current Milk Rate (₹/L)</label>
+            <input type="number" step="0.5" min="1" id="milkRateInput" required>
+          </div>
+          <div class="form-group" style="justify-content:end;">
+            <button type="submit" class="primary" id="btnSaveRate">Update Rate</button>
+          </div>
+        </form>
+        <div id="rateMsg" class="msg ok"></div>
+      </div>
+
+      <div class="card">
+        <h3 id="adminHeading">Appoint New Admin</h3>
+        <form id="adminForm" class="form-grid">
+          <input type="text" id="admName" placeholder="Admin Name" required>
+          <input type="text" id="admUser" placeholder="Username" required>
+          <input type="password" id="admPass" placeholder="Password" required>
+          <button type="submit" class="primary" id="btnAddAdmin">Add Admin</button>
+        </form>
+        <div id="adminMsg" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <h3 id="prodAddHeading">Add Product (Milk / Cattlefeed / Dairy)</h3>
+        <form id="productForm" class="form-grid">
+          <input type="text" id="prodName" placeholder="Product Name" required>
+          <select id="prodCategory">
+            <option value="Milk">Milk</option>
+            <option value="Cattlefeed">Cattlefeed</option>
+            <option value="Dairy Product">Dairy Product</option>
+          </select>
+          <input type="number" step="0.5" min="1" id="prodRate" placeholder="Rate (₹)" required>
+          <input type="text" id="prodUnit" placeholder="Unit (L / kg / packet)" value="kg" required>
+          <button type="submit" class="primary" id="btnAddProd">Add Product</button>
+        </form>
+        <div id="prodMsg" class="msg"></div>
+      </div>
+    </div>
+
+    <!-- OWNER & ADMIN: Add Farmer + Milk Entry -->
+    <div id="staffPanel" class="hidden">
+      <div class="card">
+        <h3 id="farmerAddHeading">Add New Farmer (Kisan)</h3>
+        <form id="farmerForm" class="form-grid">
+          <input type="text" id="fCode" placeholder="Code (e.g. K101)" required>
+          <input type="text" id="fName" placeholder="Farmer Name" required>
+          <input type="password" id="fPass" placeholder="Login Password" value="1234" required>
+          <button type="submit" class="primary" id="btnAddFarmer">Add Farmer</button>
+        </form>
+        <div id="farmerMsg" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <h3 id="entryHeading">Milk Collection Entry</h3>
+        <form id="milkForm" class="form-grid">
+          <div class="form-group">
+            <label id="lblEntryCode">Farmer Code</label>
+            <input type="text" id="entryCode" list="farmerList" placeholder="K101" autocomplete="off" required>
+            <datalist id="farmerList"></datalist>
+          </div>
+          <div class="form-group">
+            <label id="lblEntryName">Farmer Name</label>
+            <input type="text" id="entryName" readonly placeholder="Auto-filled">
+          </div>
+          <div class="form-group">
+            <label id="lblEntryQty">Quantity (L)</label>
+            <input type="number" step="0.1" min="0.1" id="entryQty" required>
+          </div>
+          <div class="form-group">
+            <label id="lblEntryDate">Date</label>
+            <input type="date" id="entryDate" required>
+          </div>
+          <div class="form-group">
+            <label id="lblEntryShift">Shift</label>
+            <select id="entryShift">
+              <option value="Morning">Morning</option>
+              <option value="Evening">Evening</option>
+            </select>
+          </div>
+          <div class="form-group" style="justify-content:end;">
+            <button type="submit" class="primary" id="btnSaveEntry">Save Entry</button>
+          </div>
+        </form>
+        <div id="entryMsg" class="msg"></div>
+      </div>
+    </div>
+
+    <!-- MILK RECORDS TABLE (All roles; Farmer sees only own) -->
+    <div class="card">
+      <h3 id="recordsHeading">Milk Records</h3>
+      <div class="summary">
+        <span><span id="lblTotalEntries">Total Entries</span>: <span id="totalEntries">0</span></span>
+        <span><span id="lblTotalMilk">Total Milk</span>: <span id="totalMilk">0.0</span> L</span>
+        <span><span id="lblTotalAmt">Total Amount</span>: ₹<span id="totalAmt">0.00</span></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th id="thName">Name</th>
+              <th id="thQty">Qty (L)</th>
+              <th id="thRate">Rate (₹)</th>
+              <th id="thAmt">Amount (₹)</th>
+              <th id="thDate">Date</th>
+              <th id="thShift">Shift</th>
+              <th id="thAction" class="hidden">Action</th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PRODUCTS CATALOG (Visible to everyone logged in) -->
+    <div class="card">
+      <h3 id="prodListHeading">Products & Rates</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Category</th>
+              <th>Rate (₹)</th>
+              <th>Unit</th>
+              <th id="thProdAction" class="hidden">Action</th>
+            </tr>
+          </thead>
+          <tbody id="productsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const T = {
+    en: {
+      subTitle: 'Dairy Management Portal', loginTitle: 'Login', lblUser: 'Username / Farmer Code',
+      lblPass: 'Password', btnLogin: 'Login', btnLogout: 'Logout',
+      rateHeading: 'Milk Rate Setting (₹/L)', lblMilkRate: 'Current Milk Rate (₹/L)', btnSaveRate: 'Update Rate',
+      adminHeading: 'Appoint New Admin', btnAddAdmin: 'Add Admin',
+      prodAddHeading: 'Add Product (Milk / Cattlefeed / Dairy)', btnAddProd: 'Add Product',
+      farmerAddHeading: 'Add New Farmer', btnAddFarmer: 'Add Farmer',
+      entryHeading: 'Milk Collection Entry', lblEntryCode: 'Farmer Code', lblEntryName: 'Farmer Name',
+      lblEntryQty: 'Quantity (L)', lblEntryDate: 'Date', lblEntryShift: 'Shift', btnSaveEntry: 'Save Entry',
+      recordsHeading: 'Milk Records', prodListHeading: 'Products & Rates',
+      lblTotalEntries: 'Total Entries', lblTotalMilk: 'Total Milk', lblTotalAmt: 'Total Amount'
+    },
+    hi: {
+      subTitle: 'डेयरी मैनेजमेंट पोर्टल', loginTitle: 'लॉगिन करें', lblUser: 'यूज़रनेम / किसान कोड',
+      lblPass: 'पासवर्ड', btnLogin: 'लॉगिन', btnLogout: 'लॉगआउट',
+      rateHeading: 'दूध का रेट सेट करें (₹/लीटर)', lblMilkRate: 'वर्तमान दूध रेट (₹/L)', btnSaveRate: 'रेट अपडेट करें',
+      adminHeading: 'नया एडमिन नियुक्त करें', btnAddAdmin: 'एडमिन जोड़ें',
+      prodAddHeading: 'नया प्रोडक्ट जोड़ें (दूध / पशु आहार / डेयरी)', btnAddProd: 'प्रोडक्ट जोड़ें',
+      farmerAddHeading: 'नया किसान जोड़ें', btnAddFarmer: 'किसान जोड़ें',
+      entryHeading: 'दूध कलेक्शन एंट्री', lblEntryCode: 'किसान कोड', lblEntryName: 'किसान का नाम',
+      lblEntryQty: 'मात्रा (लीटर)', lblEntryDate: 'तारीख', lblEntryShift: 'शिफ्ट', btnSaveEntry: 'एंट्री सेव करें',
+      recordsHeading: 'दूध रिकॉर्ड', prodListHeading: 'प्रोडक्ट्स और रेट',
+      lblTotalEntries: 'कुल एंट्री', lblTotalMilk: 'कुल दूध', lblTotalAmt: 'कुल राशि'
+    }
+  };
+
+  let lang = localStorage.getItem('dairyLang') || 'en';
+  let token = localStorage.getItem('dairyToken') || null;
+  let currentUser = null;
+  let farmersMap = {};
+
+  function setLang(l) {
+    lang = l;
+    localStorage.setItem('dairyLang', l);
+    document.getElementById('btnEn').classList.toggle('active', l === 'en');
+    document.getElementById('btnHi').classList.toggle('active', l === 'hi');
+    Object.keys(T[l]).forEach(k => {
+      const el = document.getElementById(k);
+      if (el) el.textContent = T[l][k];
+    });
+  }
+
+  async function api(url, opts = {}) {
+    opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+    if (token) opts.headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(url, opts);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Request failed');
+    return data;
+  }
+
+  document.getElementById('entryDate').valueAsDate = new Date();
+
+  document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('loginMsg');
+    msg.textContent = '';
+    try {
+      const data = await api('/api/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: document.getElementById('loginUser').value,
+          password: document.getElementById('loginPass').value
+        })
+      });
+      token = data.token;
+      localStorage.setItem('dairyToken', token);
+      currentUser = data.user;
+      await openApp();
+    } catch (err) {
+      msg.textContent = err.message;
+    }
+  });
+
+  function logout() {
+    token = null;
+    currentUser = null;
+    localStorage.removeItem('dairyToken');
+    document.getElementById('appView').classList.add('hidden');
+    document.getElementById('loginView').classList.remove('hidden');
+  }
+
+  async function openApp() {
+    document.getElementById('loginView').classList.add('hidden');
+    document.getElementById('appView').classList.remove('hidden');
+    document.getElementById('welcomeText').textContent = `${currentUser.name} (${currentUser.role.toUpperCase()})`;
+
+    const isOwner = currentUser.role === 'owner';
+    const isStaff = isOwner || currentUser.role === 'admin';
+
+    document.getElementById('ownerPanel').classList.toggle('hidden', !isOwner);
+    document.getElementById('staffPanel').classList.toggle('hidden', !isStaff);
+    document.getElementById('thAction').classList.toggle('hidden', !isOwner);
+    document.getElementById('thProdAction').classList.toggle('hidden', !isOwner);
+
+    if (isOwner) {
+      const r = await api('/api/rate');
+      document.getElementById('milkRateInput').value = r.milk_rate;
+    }
+    if (isStaff) await loadFarmers();
+    await loadRecords();
+    await loadProducts();
+  }
+
+  async function loadFarmers() {
+    const list = await api('/api/farmers');
+    farmersMap = {};
+    const dl = document.getElementById('farmerList');
+    dl.innerHTML = '';
+    list.forEach(f => {
+      farmersMap[f.code.toUpperCase()] = f.name;
+      const opt = document.createElement('option');
+      opt.value = f.code;
+      opt.label = f.name;
+      dl.appendChild(opt);
+    });
+  }
+
+  document.getElementById('entryCode').addEventListener('input', (e) => {
+    const c = e.target.value.trim().toUpperCase();
+    document.getElementById('entryName').value = farmersMap[c] || '';
+  });
+
+  async function loadRecords() {
+    const rows = await api('/api/records');
+    const body = document.getElementById('recordsBody');
+    body.innerHTML = '';
+    let totMilk = 0, totAmt = 0;
+    const isOwner = currentUser.role === 'owner';
+
+    rows.forEach(r => {
+      totMilk += parseFloat(r.qty);
+      totAmt += parseFloat(r.amount);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${r.code}</td><td>${r.name}</td><td>${parseFloat(r.qty).toFixed(1)}</td>
+        <td>${parseFloat(r.rate).toFixed(2)}</td><td>${parseFloat(r.amount).toFixed(2)}</td>
+        <td>${r.date}</td><td>${r.shift}</td>
+        ${isOwner ? `<td><button class="danger" onclick="delRecord(${r.id})">Delete</button></td>` : ''}
+      `;
+      body.appendChild(tr);
+    });
+    document.getElementById('totalEntries').textContent = rows.length;
+    document.getElementById('totalMilk').textContent = totMilk.toFixed(1);
+    document.getElementById('totalAmt').textContent = totAmt.toFixed(2);
+  }
+
+  async function delRecord(id) {
+    await api(`/api/records/${id}`, { method: 'DELETE' });
+    loadRecords();
+  }
+
+  async function loadProducts() {
+    const rows = await api('/api/products');
+    const body = document.getElementById('productsBody');
+    body.innerHTML = '';
+    const isOwner = currentUser.role === 'owner';
+    rows.forEach(p => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${p.name}</td><td>${p.category}</td><td>₹${parseFloat(p.rate).toFixed(2)}</td><td>${p.unit}</td>
+        ${isOwner ? `<td><button class="danger" onclick="delProduct(${p.id})">Delete</button></td>` : ''}
+      `;
+      body.appendChild(tr);
+    });
+  }
+
+  async function delProduct(id) {
+    await api(`/api/products/${id}`, { method: 'DELETE' });
+    loadProducts();
+  }
+
+  document.getElementById('rateForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const rate = document.getElementById('milkRateInput').value;
+    await api('/api/rate', { method: 'PUT', body: JSON.stringify({ milk_rate: rate }) });
+    document.getElementById('rateMsg').textContent = `Updated: ₹${rate}/L`;
+  });
+
+  document.getElementById('adminForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('adminMsg');
+    try {
+      await api('/api/admins', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: document.getElementById('admName').value,
+          username: document.getElementById('admUser').value,
+          password: document.getElementById('admPass').value
+        })
+      });
+      msg.className = 'msg ok';
+      msg.textContent = 'Admin added!';
+      e.target.reset();
+    } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; }
+  });
+
+  document.getElementById('productForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('prodMsg');
+    try {
+      await api('/api/products', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: document.getElementById('prodName').value,
+          category: document.getElementById('prodCategory').value,
+          rate: document.getElementById('prodRate').value,
+          unit: document.getElementById('prodUnit').value
+        })
+      });
+      msg.className = 'msg ok';
+      msg.textContent = 'Product added!';
+      e.target.reset();
+      loadProducts();
+    } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; }
+  });
+
+  document.getElementById('farmerForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('farmerMsg');
+    try {
+      await api('/api/farmers', {
+        method: 'POST',
+        body: JSON.stringify({
+          code: document.getElementById('fCode').value,
+          name: document.getElementById('fName').value,
+          password: document.getElementById('fPass').value
+        })
+      });
+      msg.className = 'msg ok';
+      msg.textContent = 'Farmer added!';
+      e.target.reset();
+      document.getElementById('fPass').value = '1234';
+      loadFarmers();
+    } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; }
+  });
+
+  document.getElementById('milkForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('entryMsg');
+    try {
+      await api('/api/records', {
+        method: 'POST',
+        body: JSON.stringify({
+          code: document.getElementById('entryCode').value,
+          qty: document.getElementById('entryQty').value,
+          date: document.getElementById('entryDate').value,
+          shift: document.getElementById('entryShift').value
+        })
+      });
+      msg.className = 'msg ok';
+      msg.textContent = 'Entry saved!';
+      document.getElementById('entryCode').value = '';
+      document.getElementById('entryName').value = '';
+      document.getElementById('entryQty').value = '';
+      loadRecords();
+    } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; }
+  });
+
+  setLang(lang);
+  if (token) {
+    api('/api/me').then(d => { currentUser = d.user; openApp(); }).catch(() => logout());
+  }
+</script>
+</body>
+</html>
