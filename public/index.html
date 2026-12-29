@@ -128,6 +128,26 @@
     }
     .hidden { display: none !important; }
 
+    /* Login screen */
+    body.auth { background: #f0f4f8; color: #333; padding: 16px; font-family: 'Segoe UI', sans-serif; }
+    body.auth .topbar, body:not(.auth) .auth-only { display: none !important; }
+    body.auth .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 22px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); position: relative; }
+    .lang-switch { position: absolute; top: 14px; right: 14px; display: flex; gap: 4px; background: #eaf2f8; padding: 3px; border-radius: 20px; }
+    .lang-switch button { background: transparent; color: #1a5276; padding: 5px 11px; border-radius: 16px; font-size: 12px; }
+    .lang-switch button:hover { background: #d4e6f1; }
+    .lang-switch button.active { background: #27ae60; color: #fff; }
+    .auth-header { text-align: center; margin: 34px 0 18px; padding-bottom: 12px; border-bottom: 2px solid #eaf2f8; }
+    .auth-header img { width: 92px; height: 92px; object-fit: cover; border-radius: 50%; border: 3px solid #27ae60; margin-bottom: 8px; }
+    .auth-header h2 { margin: 0; color: #1a1a1a; font-size: 22px; }
+    .auth-header p { margin: 0; color: #27ae60; font-size: 13px; font-weight: 600; }
+    body.auth #loginSection, body.auth #passwordSection { max-width: 360px; margin: 10px auto; background: #f9fbfd; border-color: #e1e8ed; box-shadow: none; }
+    body.auth .card h2 { font-size: 16px; color: #1a5276; margin: 0 0 12px; }
+    body.auth form { display: flex; flex-direction: column; gap: 12px; }
+    body.auth label { font-size: 13px; font-weight: 600; color: #444; display: flex; flex-direction: column; gap: 4px; }
+    body.auth input { border-color: #ccc; border-radius: 6px; }
+    body.auth form button, body.auth #passwordSection > button { background: #27ae60; border-radius: 6px; padding: 10px 14px; }
+    body.auth form button.secondary, body.auth #passwordSection > button.secondary { background: #34495e; }
+
     /* Printable Statement Slip */
     #printableSlip {
       background: #fff;
@@ -181,7 +201,7 @@
     }
   </style>
 </head>
-<body>
+<body class="auth">
   <header class="topbar no-print">
     <div class="brand">
       <img src="/asha.jpg" alt="ASHA Dairy Logo" onerror="this.style.display='none'" />
@@ -199,14 +219,31 @@
   </header>
 
   <main class="container">
-    <!-- LOGIN CARD -->
-    <section class="card" id="loginSection" style="max-width:440px; margin:36px auto;">
-      <h2 id="t_login" style="margin-top:0;">Login</h2>
-      <div style="display:flex; flex-direction:column; gap:10px;">
-        <input id="loginUsername" type="text" placeholder="Username / Farmer Code" autocomplete="username" />
-        <input id="loginPassword" type="password" placeholder="Password" autocomplete="current-password" />
-        <button id="loginBtn" onclick="login()">Login</button>
+    <!-- LOGIN HEADER -->
+    <div class="auth-only">
+      <div class="lang-switch">
+        <button type="button" data-lang="en" class="active" onclick="setLang('en')">English</button>
+        <button type="button" data-lang="hi" onclick="setLang('hi')">हिंदी</button>
       </div>
+      <div class="auth-header">
+        <img src="/asha.jpg" alt="ASHA Dairy Products" onerror="this.style.display='none'" />
+        <h2>ASHA DAIRY PRODUCTS</h2>
+        <p id="t_authSubtitle">Dairy Management Portal</p>
+      </div>
+    </div>
+
+    <!-- LOGIN CARD -->
+    <section class="card" id="loginSection">
+      <h2 id="t_login">Login</h2>
+      <form onsubmit="event.preventDefault(); login()">
+        <label><span id="t_user">Username / Farmer Code</span>
+          <input id="loginUsername" type="text" placeholder="owner / admin / K101" autocomplete="username" required />
+        </label>
+        <label><span id="t_pass">Password</span>
+          <input id="loginPassword" type="password" autocomplete="current-password" required />
+        </label>
+        <button id="loginBtn" type="submit">Login</button>
+      </form>
       <div id="loginMsg" class="msg"></div>
     </section>
 
@@ -222,6 +259,7 @@
         <button id="cancelPasswordBtn" type="button" class="secondary" onclick="showApp()">Cancel</button>
       </form>
       <div id="passwordMsg" class="msg"></div>
+      <button type="button" class="secondary auth-only" onclick="logout()">Logout</button>
     </section>
 
     <!-- APP DASHBOARD -->
@@ -380,13 +418,19 @@
         title: 'ASHA DAIRY PRODUCTS',
         subtitle: 'Dairy Management Portal',
         login: 'Login',
+        user: 'Username / Farmer Code',
+        pass: 'Password',
+        loginBtn: 'Login',
         changePass: 'Change Password',
         mustChange: 'Please set your own password to continue.'
       },
       hi: {
         title: 'आशा डेयरी प्रोडक्ट्स',
         subtitle: 'डेयरी प्रबंधन पोर्टल',
-        login: 'लॉगिन',
+        login: 'लॉगिन करें',
+        user: 'यूज़रनेम / किसान कोड',
+        pass: 'पासवर्ड',
+        loginBtn: 'लॉगिन',
         changePass: 'पासवर्ड बदलें',
         mustChange: 'आगे बढ़ने के लिए अपना नया पासवर्ड बनाएं।'
       }
@@ -403,6 +447,12 @@
       document.getElementById('t_title').textContent = dict.title;
       document.getElementById('t_subtitle').textContent = dict.subtitle;
       document.getElementById('t_login').textContent = dict.login;
+      document.getElementById('t_authSubtitle').textContent = dict.subtitle;
+      document.getElementById('t_user').textContent = dict.user;
+      document.getElementById('t_pass').textContent = dict.pass;
+      document.getElementById('loginBtn').textContent = dict.loginBtn;
+      document.querySelectorAll('.lang-switch button').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+      localStorage.setItem('asha_lang', lang);
       document.getElementById('t_changePass').textContent = dict.changePass;
       document.getElementById('t_mustChange').textContent = dict.mustChange;
       document.getElementById('changePassBtn').textContent = dict.changePass;
@@ -450,6 +500,7 @@
     function logout() {
       localStorage.removeItem('asha_token');
       currentUser = null;
+      document.body.classList.add('auth');
       document.getElementById('appSection').classList.add('hidden');
       document.getElementById('loginSection').classList.remove('hidden');
       document.getElementById('logoutBtn').classList.add('hidden');
@@ -459,6 +510,7 @@
     }
 
     function showPasswordForm(forced) {
+      document.body.classList.toggle('auth', forced);
       ['loginSection', 'appSection', 'changePassBtn'].forEach(id => document.getElementById(id).classList.add('hidden'));
       document.getElementById('passwordSection').classList.remove('hidden');
       document.getElementById('logoutBtn').classList.remove('hidden');
@@ -491,6 +543,7 @@
 
     async function showApp() {
       if (currentUser.must_change_password) return showPasswordForm(true);
+      document.body.classList.remove('auth');
       document.getElementById('passwordSection').classList.add('hidden');
       document.getElementById('changePassBtn').classList.remove('hidden');
       document.getElementById('loginSection').classList.add('hidden');
@@ -695,6 +748,8 @@
         msg.textContent = err.message;
       }
     }
+
+    setLang(localStorage.getItem('asha_lang') || 'en');
 
     if (getToken()) {
       apiFetch('/api/me').then(me => {
