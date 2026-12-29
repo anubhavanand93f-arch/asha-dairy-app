@@ -193,6 +193,7 @@
     <div class="row">
       <button type="button" class="secondary" onclick="setLang('en')">English</button>
       <button type="button" class="secondary" onclick="setLang('hi')">हिंदी</button>
+      <button type="button" class="secondary hidden" id="changePassBtn" onclick="showPasswordForm(false)">Change Password</button>
       <button type="button" class="danger hidden" id="logoutBtn" onclick="logout()">Logout</button>
     </div>
   </header>
@@ -207,6 +208,20 @@
         <button id="loginBtn" onclick="login()">Login</button>
       </div>
       <div id="loginMsg" class="msg"></div>
+    </section>
+
+    <!-- CHANGE PASSWORD CARD -->
+    <section class="card hidden no-print" id="passwordSection" style="max-width:440px; margin:36px auto;">
+      <h2 id="t_changePass" style="margin-top:0;">Change Password</h2>
+      <p id="t_mustChange" class="hidden">Please set your own password to continue.</p>
+      <form onsubmit="changePassword(event)" style="display:flex; flex-direction:column; gap:10px;">
+        <input id="currentPassword" type="password" placeholder="Current Password" autocomplete="current-password" required />
+        <input id="newPassword" type="password" placeholder="New Password (min 8 characters)" autocomplete="new-password" minlength="8" required />
+        <input id="confirmPassword" type="password" placeholder="Confirm New Password" autocomplete="new-password" minlength="8" required />
+        <button id="savePasswordBtn" type="submit">Save Password</button>
+        <button id="cancelPasswordBtn" type="button" class="secondary" onclick="showApp()">Cancel</button>
+      </form>
+      <div id="passwordMsg" class="msg"></div>
     </section>
 
     <!-- APP DASHBOARD -->
@@ -364,12 +379,16 @@
       en: {
         title: 'ASHA DAIRY PRODUCTS',
         subtitle: 'Dairy Management Portal',
-        login: 'Login'
+        login: 'Login',
+        changePass: 'Change Password',
+        mustChange: 'Please set your own password to continue.'
       },
       hi: {
         title: 'आशा डेयरी प्रोडक्ट्स',
         subtitle: 'डेयरी प्रबंधन पोर्टल',
-        login: 'लॉगिन'
+        login: 'लॉगिन',
+        changePass: 'पासवर्ड बदलें',
+        mustChange: 'आगे बढ़ने के लिए अपना नया पासवर्ड बनाएं।'
       }
     };
 
@@ -384,6 +403,9 @@
       document.getElementById('t_title').textContent = dict.title;
       document.getElementById('t_subtitle').textContent = dict.subtitle;
       document.getElementById('t_login').textContent = dict.login;
+      document.getElementById('t_changePass').textContent = dict.changePass;
+      document.getElementById('t_mustChange').textContent = dict.mustChange;
+      document.getElementById('changePassBtn').textContent = dict.changePass;
     }
 
     function switchTab(tabId, btn) {
@@ -431,9 +453,46 @@
       document.getElementById('appSection').classList.add('hidden');
       document.getElementById('loginSection').classList.remove('hidden');
       document.getElementById('logoutBtn').classList.add('hidden');
+      document.getElementById('changePassBtn').classList.add('hidden');
+      document.getElementById('passwordSection').classList.add('hidden');
+      document.getElementById('loginPassword').value = '';
+    }
+
+    function showPasswordForm(forced) {
+      ['loginSection', 'appSection', 'changePassBtn'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      document.getElementById('passwordSection').classList.remove('hidden');
+      document.getElementById('logoutBtn').classList.remove('hidden');
+      document.getElementById('t_mustChange').classList.toggle('hidden', !forced);
+      document.getElementById('cancelPasswordBtn').classList.toggle('hidden', forced);
+      ['currentPassword', 'newPassword', 'confirmPassword'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('passwordMsg').textContent = '';
+    }
+
+    async function changePassword(event) {
+      event.preventDefault();
+      const msg = document.getElementById('passwordMsg');
+      const current_password = document.getElementById('currentPassword').value;
+      const new_password = document.getElementById('newPassword').value;
+      if (new_password !== document.getElementById('confirmPassword').value) {
+        msg.textContent = 'New passwords do not match';
+        return;
+      }
+      try {
+        await apiFetch('/api/change-password', {
+          method: 'POST',
+          body: JSON.stringify({ current_password, new_password })
+        });
+        currentUser.must_change_password = false;
+        await showApp();
+      } catch (err) {
+        msg.textContent = err.message;
+      }
     }
 
     async function showApp() {
+      if (currentUser.must_change_password) return showPasswordForm(true);
+      document.getElementById('passwordSection').classList.add('hidden');
+      document.getElementById('changePassBtn').classList.remove('hidden');
       document.getElementById('loginSection').classList.add('hidden');
       document.getElementById('appSection').classList.remove('hidden');
       document.getElementById('logoutBtn').classList.remove('hidden');
