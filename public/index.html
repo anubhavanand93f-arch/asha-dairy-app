@@ -1,485 +1,648 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ASHA Dairy Products</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASHA Dairy Products — Management Portal</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
-    body { background: #f0f4f8; color: #333; padding: 16px; }
-    .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 22px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); position: relative; }
-    .lang-switch { position: absolute; top: 14px; right: 14px; display: flex; gap: 4px; background: #eaf2f8; padding: 3px; border-radius: 20px; }
-    .lang-btn { border: none; background: transparent; padding: 5px 11px; border-radius: 16px; font-size: 12px; font-weight: 600; cursor: pointer; color: #1a5276; }
-    .lang-btn.active { background: #27ae60; color: #fff; }
-    .header { text-align: center; margin: 10px 0 18px; padding-bottom: 12px; border-bottom: 2px solid #eaf2f8; }
-    .brand-logo { width: 92px; height: 92px; object-fit: cover; border-radius: 50%; border: 3px solid #27ae60; margin-bottom: 8px; }
-    .header h2 { color: #1a1a1a; font-size: 22px; }
-    .header p { color: #27ae60; font-size: 13px; font-weight: 600; }
-    .card { background: #f9fbfd; border: 1px solid #e1e8ed; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
-    .card h3 { font-size: 16px; color: #1a5276; margin-bottom: 12px; }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-    .form-group { display: flex; flex-direction: column; }
-    label { font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #444; }
-    input, select { padding: 9px 11px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
-    button.primary { background: #27ae60; color: #fff; border: none; padding: 10px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; }
-    button.primary:hover { background: #219150; }
-    button.danger { background: #e74c3c; color: #fff; border: none; padding: 5px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; }
-    button.logout { background: #34495e; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 13px; cursor: pointer; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; background: #eaf2f8; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; }
-    .summary { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; background: #e8f8f5; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-weight: 700; color: #145a32; }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
-    th { background: #1a1a1a; color: #fff; }
-    .msg { font-size: 13px; margin-top: 8px; min-height: 18px; }
-    .msg.err { color: #c0392b; }
-    .msg.ok { color: #1e8449; }
-    .hidden { display: none; }
-    .login-box { max-width: 360px; margin: 10px auto; }
+    :root {
+      --bg: #f4f1ea;
+      --card: #ffffff;
+      --ink: #1b2420;
+      --muted: #5a6660;
+      --accent: #1e6f50;
+      --accent-dark: #145039;
+      --danger: #b42318;
+      --border: #d8ddd9;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 18px;
+      background: var(--accent-dark);
+      color: #fff;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand img {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #fff;
+    }
+    .brand h1 { font-size: 18px; margin: 0; }
+    .brand small { opacity: 0.85; }
+
+    .container {
+      max-width: 1120px;
+      margin: 18px auto;
+      padding: 0 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+
+    input, select, button {
+      padding: 9px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+    }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { background: var(--accent-dark); }
+    button.secondary { background: #3f4e48; }
+    button.danger { background: var(--danger); }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .tabs button.active {
+      outline: 2px solid var(--ink);
+      outline-offset: 1px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 7px 8px;
+      text-align: left;
+    }
+    th { background: #eef3f0; }
+
+    .msg {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--danger);
+      min-height: 18px;
+    }
+    .hidden { display: none !important; }
+
+    /* Printable Statement Slip */
+    #printableSlip {
+      background: #fff;
+      color: #111;
+      border: 1px solid #999;
+      padding: 18px;
+      border-radius: 8px;
+      margin-top: 14px;
+    }
+    .slip-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 2px solid #111;
+      padding-bottom: 10px;
+    }
+    .slip-header img {
+      width: 68px;
+      height: 68px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+    }
+    .slip-summary {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 8px;
+      font-size: 14px;
+    }
+    .slip-summary div {
+      border: 1px solid #ccc;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: #fafafa;
+    }
+
+    @media print {
+      body * { visibility: hidden; }
+      #printableSlip, #printableSlip * { visibility: visible; }
+      #printableSlip {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        margin: 0;
+        border: none;
+        padding: 10px;
+      }
+      .no-print { display: none !important; }
+    }
   </style>
 </head>
 <body>
-<div class="container">
-  <div class="lang-switch">
-    <button class="lang-btn active" id="btnEn" onclick="setLang('en')">English</button>
-    <button class="lang-btn" id="btnHi" onclick="setLang('hi')">हिंदी</button>
-  </div>
-
-  <div class="header">
-    <img src="asha.jpg" alt="ASHA Dairy Products" class="brand-logo">
-    <h2>ASHA DAIRY PRODUCTS</h2>
-    <p id="subTitle">Dairy Management Portal</p>
-  </div>
-
-  <!-- LOGIN VIEW -->
-  <div id="loginView" class="card login-box">
-    <h3 id="loginTitle">Login</h3>
-    <form id="loginForm" class="form-grid" style="grid-template-columns: 1fr;">
-      <div class="form-group">
-        <label id="lblUser">Username / Farmer Code</label>
-        <input type="text" id="loginUser" placeholder="owner / admin / K101" required>
-      </div>
-      <div class="form-group">
-        <label id="lblPass">Password</label>
-        <input type="password" id="loginPass" required>
-      </div>
-      <button type="submit" class="primary" id="btnLogin">Login</button>
-      <div id="loginMsg" class="msg err"></div>
-    </form>
-  </div>
-
-  <!-- APP VIEW -->
-  <div id="appView" class="hidden">
-    <div class="topbar">
-      <span id="welcomeText"></span>
-      <button class="logout" onclick="logout()" id="btnLogout">Logout</button>
-    </div>
-
-    <!-- OWNER ONLY: Rate & Appoint Admin & Add Products -->
-    <div id="ownerPanel" class="hidden">
-      <div class="card">
-        <h3 id="rateHeading">Milk Rate Setting (₹/L)</h3>
-        <form id="rateForm" class="form-grid">
-          <div class="form-group">
-            <label id="lblMilkRate">Current Milk Rate (₹/L)</label>
-            <input type="number" step="0.5" min="1" id="milkRateInput" required>
-          </div>
-          <div class="form-group" style="justify-content:end;">
-            <button type="submit" class="primary" id="btnSaveRate">Update Rate</button>
-          </div>
-        </form>
-        <div id="rateMsg" class="msg ok"></div>
-      </div>
-
-      <div class="card">
-        <h3 id="adminHeading">Appoint New Admin</h3>
-        <form id="adminForm" class="form-grid">
-          <input type="text" id="admName" placeholder="Admin Name" required>
-          <input type="text" id="admUser" placeholder="Username" required>
-          <input type="password" id="admPass" placeholder="Password" required>
-          <button type="submit" class="primary" id="btnAddAdmin">Add Admin</button>
-        </form>
-        <div id="adminMsg" class="msg"></div>
-      </div>
-
-      <div class="card">
-        <h3 id="prodAddHeading">Add Product (Milk / Cattlefeed / Dairy)</h3>
-        <form id="productForm" class="form-grid">
-          <input type="text" id="prodName" placeholder="Product Name" required>
-          <select id="prodCategory">
-            <option value="Milk">Milk</option>
-            <option value="Cattlefeed">Cattlefeed</option>
-            <option value="Dairy Product">Dairy Product</option>
-          </select>
-          <input type="number" step="0.5" min="1" id="prodRate" placeholder="Rate (₹)" required>
-          <input type="text" id="prodUnit" placeholder="Unit (L / kg / packet)" value="kg" required>
-          <button type="submit" class="primary" id="btnAddProd">Add Product</button>
-        </form>
-        <div id="prodMsg" class="msg"></div>
+  <header class="topbar no-print">
+    <div class="brand">
+      <img src="/asha.jpg" alt="ASHA Dairy Logo" onerror="this.style.display='none'" />
+      <div>
+        <h1 id="t_title">ASHA DAIRY PRODUCTS</h1>
+        <small id="t_subtitle">Dairy Management Portal</small>
       </div>
     </div>
+    <div class="row">
+      <button type="button" class="secondary" onclick="setLang('en')">English</button>
+      <button type="button" class="secondary" onclick="setLang('hi')">हिंदी</button>
+      <button type="button" class="danger hidden" id="logoutBtn" onclick="logout()">Logout</button>
+    </div>
+  </header>
 
-    <!-- OWNER & ADMIN: Add Farmer + Milk Entry -->
-    <div id="staffPanel" class="hidden">
-      <div class="card">
-        <h3 id="farmerAddHeading">Add New Farmer (Kisan)</h3>
-        <form id="farmerForm" class="form-grid">
-          <input type="text" id="fCode" placeholder="Code (e.g. K101)" required>
-          <input type="text" id="fName" placeholder="Farmer Name" required>
-          <input type="password" id="fPass" placeholder="Login Password" value="1234" required>
-          <button type="submit" class="primary" id="btnAddFarmer">Add Farmer</button>
-        </form>
-        <div id="farmerMsg" class="msg"></div>
+  <main class="container">
+    <!-- LOGIN CARD -->
+    <section class="card" id="loginSection" style="max-width:440px; margin:36px auto;">
+      <h2 id="t_login" style="margin-top:0;">Login</h2>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <input id="loginUsername" type="text" placeholder="Username / Farmer Code" autocomplete="username" />
+        <input id="loginPassword" type="password" placeholder="Password" autocomplete="current-password" />
+        <button id="loginBtn" onclick="login()">Login</button>
+      </div>
+      <div id="loginMsg" class="msg"></div>
+    </section>
+
+    <!-- APP DASHBOARD -->
+    <section id="appSection" class="hidden">
+      <div class="card no-print">
+        <div class="row" style="justify-content:space-between;">
+          <div id="sessionInfo"><strong>Logged in</strong></div>
+          <div class="tabs">
+            <button type="button" class="active" data-tab="milkTab" onclick="switchTab('milkTab', this)">Milk & Farmers</button>
+            <button type="button" data-tab="billingTab" onclick="switchTab('billingTab', this)">Billing & Feed Slip</button>
+            <button type="button" data-tab="catalogTab" id="catalogTabBtn" onclick="switchTab('catalogTab', this)">Rates & Users</button>
+          </div>
+        </div>
       </div>
 
-      <div class="card">
-        <h3 id="entryHeading">Milk Collection Entry</h3>
-        <form id="milkForm" class="form-grid">
-          <div class="form-group">
-            <label id="lblEntryCode">Farmer Code</label>
-            <input type="text" id="entryCode" list="farmerList" placeholder="K101" autocomplete="off" required>
-            <datalist id="farmerList"></datalist>
+      <!-- TAB 1: MILK & FARMERS -->
+      <div id="milkTab" class="grid-2 no-print">
+        <div class="card" id="farmerCard">
+          <h3>Add Farmer</h3>
+          <div class="row">
+            <input id="fName" placeholder="Farmer Name" />
+            <input id="fCode" placeholder="Code (e.g. F01)" />
+            <input id="fPhone" placeholder="Phone" />
+            <button onclick="addFarmer()">Save Farmer</button>
           </div>
-          <div class="form-group">
-            <label id="lblEntryName">Farmer Name</label>
-            <input type="text" id="entryName" readonly placeholder="Auto-filled">
-          </div>
-          <div class="form-group">
-            <label id="lblEntryQty">Quantity (L)</label>
-            <input type="number" step="0.1" min="0.1" id="entryQty" required>
-          </div>
-          <div class="form-group">
-            <label id="lblEntryDate">Date</label>
-            <input type="date" id="entryDate" required>
-          </div>
-          <div class="form-group">
-            <label id="lblEntryShift">Shift</label>
-            <select id="entryShift">
-              <option value="Morning">Morning</option>
-              <option value="Evening">Evening</option>
+          <div id="farmerMsg" class="msg"></div>
+        </div>
+
+        <div class="card" id="milkEntryCard">
+          <h3>Add Milk Record</h3>
+          <div class="row">
+            <select id="mFarmer"></select>
+            <input id="mDate" type="date" />
+            <select id="mShift">
+              <option value="morning">Morning</option>
+              <option value="evening">Evening</option>
             </select>
+            <input id="mLiters" type="number" step="0.01" placeholder="Liters" />
+            <input id="mRate" type="number" step="0.01" placeholder="Rate / L" />
+            <button onclick="addMilkRecord()">Add Milk</button>
           </div>
-          <div class="form-group" style="justify-content:end;">
-            <button type="submit" class="primary" id="btnSaveEntry">Save Entry</button>
+          <div id="milkMsg" class="msg"></div>
+        </div>
+
+        <div class="card" style="grid-column: 1 / -1;">
+          <h3>Recent Milk Records</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Farmer</th>
+                <th>Shift</th>
+                <th>Liters</th>
+                <th>Rate</th>
+                <th>Amount</th>
+              </tr>
+            </thead>
+            <tbody id="milkTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 2: BILLING, CATTLE FEED MINUS & PRINTABLE SLIP -->
+      <div id="billingTab" class="hidden">
+        <div class="card no-print">
+          <h3>Farmer Date-Range Payment & Printable Slip</h3>
+          <div class="row" style="margin-bottom:10px;">
+            <select id="billFarmerSelect"></select>
+            <label>From: <input id="billFrom" type="date" /></label>
+            <label>To: <input id="billTo" type="date" /></label>
+            <button onclick="loadStatement()">एक क्लिक में हिसाब देखें</button>
+            <button type="button" class="secondary" onclick="window.print()">Print Slip</button>
           </div>
-        </form>
-        <div id="entryMsg" class="msg"></div>
-      </div>
-    </div>
 
-    <!-- MILK RECORDS TABLE (All roles; Farmer sees only own) -->
-    <div class="card">
-      <h3 id="recordsHeading">Milk Records</h3>
-      <div class="summary">
-        <span><span id="lblTotalEntries">Total Entries</span>: <span id="totalEntries">0</span></span>
-        <span><span id="lblTotalMilk">Total Milk</span>: <span id="totalMilk">0.0</span> L</span>
-        <span><span id="lblTotalAmt">Total Amount</span>: ₹<span id="totalAmt">0.00</span></span>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Code</th>
-              <th id="thName">Name</th>
-              <th id="thQty">Qty (L)</th>
-              <th id="thRate">Rate (₹)</th>
-              <th id="thAmt">Amount (₹)</th>
-              <th id="thDate">Date</th>
-              <th id="thShift">Shift</th>
-              <th id="thAction" class="hidden">Action</th>
-            </tr>
-          </thead>
-          <tbody id="recordsBody"></tbody>
-        </table>
-      </div>
-    </div>
+          <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;" />
 
-    <!-- PRODUCTS CATALOG (Visible to everyone logged in) -->
-    <div class="card">
-      <h3 id="prodListHeading">Products & Rates</h3>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Category</th>
-              <th>Rate (₹)</th>
-              <th>Unit</th>
-              <th id="thProdAction" class="hidden">Action</th>
-            </tr>
-          </thead>
-          <tbody id="productsBody"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-</div>
+          <h4>Cattle Feed / Deduction (Minus)</h4>
+          <div class="row">
+            <input id="feedItem" type="text" placeholder="Item (e.g. Cattle Feed)" value="Cattle Feed" />
+            <input id="feedAmount" type="number" step="0.01" placeholder="Amount (₹)" />
+            <input id="feedDate" type="date" />
+            <input id="feedNote" type="text" placeholder="Note (optional)" />
+            <button onclick="addFeedDeduction()">Feed Minus जोड़ें</button>
+          </div>
+          <div id="billingMsg" class="msg"></div>
+        </div>
 
-<script>
-  const T = {
-    en: {
-      subTitle: 'Dairy Management Portal', loginTitle: 'Login', lblUser: 'Username / Farmer Code',
-      lblPass: 'Password', btnLogin: 'Login', btnLogout: 'Logout',
-      rateHeading: 'Milk Rate Setting (₹/L)', lblMilkRate: 'Current Milk Rate (₹/L)', btnSaveRate: 'Update Rate',
-      adminHeading: 'Appoint New Admin', btnAddAdmin: 'Add Admin',
-      prodAddHeading: 'Add Product (Milk / Cattlefeed / Dairy)', btnAddProd: 'Add Product',
-      farmerAddHeading: 'Add New Farmer', btnAddFarmer: 'Add Farmer',
-      entryHeading: 'Milk Collection Entry', lblEntryCode: 'Farmer Code', lblEntryName: 'Farmer Name',
-      lblEntryQty: 'Quantity (L)', lblEntryDate: 'Date', lblEntryShift: 'Shift', btnSaveEntry: 'Save Entry',
-      recordsHeading: 'Milk Records', prodListHeading: 'Products & Rates',
-      lblTotalEntries: 'Total Entries', lblTotalMilk: 'Total Milk', lblTotalAmt: 'Total Amount'
-    },
-    hi: {
-      subTitle: 'डेयरी मैनेजमेंट पोर्टल', loginTitle: 'लॉगिन करें', lblUser: 'यूज़रनेम / किसान कोड',
-      lblPass: 'पासवर्ड', btnLogin: 'लॉगिन', btnLogout: 'लॉगआउट',
-      rateHeading: 'दूध का रेट सेट करें (₹/लीटर)', lblMilkRate: 'वर्तमान दूध रेट (₹/L)', btnSaveRate: 'रेट अपडेट करें',
-      adminHeading: 'नया एडमिन नियुक्त करें', btnAddAdmin: 'एडमिन जोड़ें',
-      prodAddHeading: 'नया प्रोडक्ट जोड़ें (दूध / पशु आहार / डेयरी)', btnAddProd: 'प्रोडक्ट जोड़ें',
-      farmerAddHeading: 'नया किसान जोड़ें', btnAddFarmer: 'किसान जोड़ें',
-      entryHeading: 'दूध कलेक्शन एंट्री', lblEntryCode: 'किसान कोड', lblEntryName: 'किसान का नाम',
-      lblEntryQty: 'मात्रा (लीटर)', lblEntryDate: 'तारीख', lblEntryShift: 'शिफ्ट', btnSaveEntry: 'एंट्री सेव करें',
-      recordsHeading: 'दूध रिकॉर्ड', prodListHeading: 'प्रोडक्ट्स और रेट',
-      lblTotalEntries: 'कुल एंट्री', lblTotalMilk: 'कुल दूध', lblTotalAmt: 'कुल राशि'
+        <div id="printableSlip">
+          <div class="slip-header">
+            <img src="/asha.jpg" alt="ASHA Dairy Logo" onerror="this.style.display='none'" />
+            <div>
+              <h2 style="margin:0;">ASHA DAIRY PRODUCTS</h2>
+              <div id="slipMeta" style="font-size:13px; color:#333;">Select farmer and date range to generate slip.</div>
+            </div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th rowspan="2">Date</th>
+                <th colspan="2">Morning</th>
+                <th colspan="2">Evening</th>
+              </tr>
+              <tr>
+                <th>Liters</th>
+                <th>Amount (₹)</th>
+                <th>Liters</th>
+                <th>Amount (₹)</th>
+              </tr>
+            </thead>
+            <tbody id="slipBody"></tbody>
+          </table>
+
+          <div id="feedListBox" style="margin-top:12px; font-size:13px;"></div>
+          <div id="slipSummary" class="slip-summary"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: RATES & USERS -->
+      <div id="catalogTab" class="grid-2 hidden no-print">
+        <div class="card">
+          <h3>Products & Milk Rate</h3>
+          <div class="row">
+            <input id="pName" placeholder="Product Name (e.g. Milk Rate)" />
+            <input id="pPrice" type="number" step="0.01" placeholder="Price / Rate" />
+            <button onclick="addProduct()">Save Product</button>
+          </div>
+          <table>
+            <thead>
+              <tr><th>Name</th><th>Rate / Price</th></tr>
+            </thead>
+            <tbody id="productsBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>Create Admin / Staff</h3>
+          <div class="row">
+            <input id="uName" placeholder="Username" />
+            <input id="uPass" type="password" placeholder="Password" />
+            <select id="uRole">
+              <option value="admin">Admin</option>
+              <option value="owner">Owner</option>
+            </select>
+            <button onclick="createUser()">Create User</button>
+          </div>
+          <div id="userMsg" class="msg"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const I18N = {
+      en: {
+        title: 'ASHA DAIRY PRODUCTS',
+        subtitle: 'Dairy Management Portal',
+        login: 'Login'
+      },
+      hi: {
+        title: 'आशा डेयरी प्रोडक्ट्स',
+        subtitle: 'डेयरी प्रबंधन पोर्टल',
+        login: 'लॉगिन'
+      }
+    };
+
+    let currentUser = null;
+    let farmersCache = [];
+
+    function getToken() { return localStorage.getItem('asha_token') || ''; }
+    function setToken(t) { localStorage.setItem('asha_token', t); }
+
+    function setLang(lang) {
+      const dict = I18N[lang] || I18N.en;
+      document.getElementById('t_title').textContent = dict.title;
+      document.getElementById('t_subtitle').textContent = dict.subtitle;
+      document.getElementById('t_login').textContent = dict.login;
     }
-  };
 
-  let lang = localStorage.getItem('dairyLang') || 'en';
-  let token = localStorage.getItem('dairyToken') || null;
-  let currentUser = null;
-  let farmersMap = {};
-
-  function setLang(l) {
-    lang = l;
-    localStorage.setItem('dairyLang', l);
-    document.getElementById('btnEn').classList.toggle('active', l === 'en');
-    document.getElementById('btnHi').classList.toggle('active', l === 'hi');
-    Object.keys(T[l]).forEach(k => {
-      const el = document.getElementById(k);
-      if (el) el.textContent = T[l][k];
-    });
-  }
-
-  async function api(url, opts = {}) {
-    opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
-    if (token) opts.headers.Authorization = `Bearer ${token}`;
-    const res = await fetch(url, opts);
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Request failed');
-    return data;
-  }
-
-  document.getElementById('entryDate').valueAsDate = new Date();
-
-  document.getElementById('loginForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const msg = document.getElementById('loginMsg');
-    msg.textContent = '';
-    try {
-      const data = await api('/api/login', {
-        method: 'POST',
-        body: JSON.stringify({
-          username: document.getElementById('loginUser').value,
-          password: document.getElementById('loginPass').value
-        })
+    function switchTab(tabId, btn) {
+      ['milkTab', 'billingTab', 'catalogTab'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== tabId);
       });
-      token = data.token;
-      localStorage.setItem('dairyToken', token);
-      currentUser = data.user;
-      await openApp();
-    } catch (err) {
-      msg.textContent = err.message;
+      document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
     }
-  });
 
-  function logout() {
-    token = null;
-    currentUser = null;
-    localStorage.removeItem('dairyToken');
-    document.getElementById('appView').classList.add('hidden');
-    document.getElementById('loginView').classList.remove('hidden');
-  }
-
-  async function openApp() {
-    document.getElementById('loginView').classList.add('hidden');
-    document.getElementById('appView').classList.remove('hidden');
-    document.getElementById('welcomeText').textContent = `${currentUser.name} (${currentUser.role.toUpperCase()})`;
-
-    const isOwner = currentUser.role === 'owner';
-    const isStaff = isOwner || currentUser.role === 'admin';
-
-    document.getElementById('ownerPanel').classList.toggle('hidden', !isOwner);
-    document.getElementById('staffPanel').classList.toggle('hidden', !isStaff);
-    document.getElementById('thAction').classList.toggle('hidden', !isOwner);
-    document.getElementById('thProdAction').classList.toggle('hidden', !isOwner);
-
-    if (isOwner) {
-      const r = await api('/api/rate');
-      document.getElementById('milkRateInput').value = r.milk_rate;
+    async function apiFetch(url, options = {}) {
+      const headers = Object.assign({}, options.headers || {});
+      const token = getToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+      if (options.body && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
+      }
+      const res = await fetch(url, Object.assign({}, options, { headers }));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+      return data;
     }
-    if (isStaff) await loadFarmers();
-    await loadRecords();
-    await loadProducts();
-  }
 
-  async function loadFarmers() {
-    const list = await api('/api/farmers');
-    farmersMap = {};
-    const dl = document.getElementById('farmerList');
-    dl.innerHTML = '';
-    list.forEach(f => {
-      farmersMap[f.code.toUpperCase()] = f.name;
-      const opt = document.createElement('option');
-      opt.value = f.code;
-      opt.label = f.name;
-      dl.appendChild(opt);
-    });
-  }
+    async function login() {
+      const msg = document.getElementById('loginMsg');
+      msg.textContent = '';
+      try {
+        const username = document.getElementById('loginUsername').value.trim();
+        const password = document.getElementById('loginPassword').value;
+        const data = await apiFetch('/api/login', {
+          method: 'POST',
+          body: JSON.stringify({ username, password })
+        });
+        setToken(data.token);
+        currentUser = data.user || { username, role: data.role || 'owner' };
+        showApp();
+      } catch (err) {
+        msg.textContent = err.message;
+      }
+    }
 
-  document.getElementById('entryCode').addEventListener('input', (e) => {
-    const c = e.target.value.trim().toUpperCase();
-    document.getElementById('entryName').value = farmersMap[c] || '';
-  });
+    function logout() {
+      localStorage.removeItem('asha_token');
+      currentUser = null;
+      document.getElementById('appSection').classList.add('hidden');
+      document.getElementById('loginSection').classList.remove('hidden');
+      document.getElementById('logoutBtn').classList.add('hidden');
+    }
 
-  async function loadRecords() {
-    const rows = await api('/api/records');
-    const body = document.getElementById('recordsBody');
-    body.innerHTML = '';
-    let totMilk = 0, totAmt = 0;
-    const isOwner = currentUser.role === 'owner';
+    async function showApp() {
+      document.getElementById('loginSection').classList.add('hidden');
+      document.getElementById('appSection').classList.remove('hidden');
+      document.getElementById('logoutBtn').classList.remove('hidden');
 
-    rows.forEach(r => {
-      totMilk += parseFloat(r.qty);
-      totAmt += parseFloat(r.amount);
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td>${r.code}</td><td>${r.name}</td><td>${parseFloat(r.qty).toFixed(1)}</td>
-        <td>${parseFloat(r.rate).toFixed(2)}</td><td>${parseFloat(r.amount).toFixed(2)}</td>
-        <td>${r.date}</td><td>${r.shift}</td>
-        ${isOwner ? `<td><button class="danger" onclick="delRecord(${r.id})">Delete</button></td>` : ''}
-      `;
-      body.appendChild(tr);
-    });
-    document.getElementById('totalEntries').textContent = rows.length;
-    document.getElementById('totalMilk').textContent = totMilk.toFixed(1);
-    document.getElementById('totalAmt').textContent = totAmt.toFixed(2);
-  }
+      const today = new Date().toISOString().slice(0, 10);
+      const monthStart = `${today.slice(0, 8)}01`;
+      if (!document.getElementById('mDate').value) document.getElementById('mDate').value = today;
+      if (!document.getElementById('billFrom').value) document.getElementById('billFrom').value = monthStart;
+      if (!document.getElementById('billTo').value) document.getElementById('billTo').value = today;
+      if (!document.getElementById('feedDate').value) document.getElementById('feedDate').value = today;
 
-  async function delRecord(id) {
-    await api(`/api/records/${id}`, { method: 'DELETE' });
-    loadRecords();
-  }
+      document.getElementById('sessionInfo').innerHTML =
+        `<strong>User:</strong> ${currentUser.username || ''} (${currentUser.role || ''})`;
 
-  async function loadProducts() {
-    const rows = await api('/api/products');
-    const body = document.getElementById('productsBody');
-    body.innerHTML = '';
-    const isOwner = currentUser.role === 'owner';
-    rows.forEach(p => {
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td>${p.name}</td><td>${p.category}</td><td>₹${parseFloat(p.rate).toFixed(2)}</td><td>${p.unit}</td>
-        ${isOwner ? `<td><button class="danger" onclick="delProduct(${p.id})">Delete</button></td>` : ''}
-      `;
-      body.appendChild(tr);
-    });
-  }
+      const isFarmer = currentUser.role === 'farmer';
+      document.getElementById('catalogTabBtn').classList.toggle('hidden', isFarmer);
+      document.getElementById('farmerCard').classList.toggle('hidden', isFarmer);
+      document.getElementById('milkEntryCard').classList.toggle('hidden', isFarmer);
 
-  async function delProduct(id) {
-    await api(`/api/products/${id}`, { method: 'DELETE' });
-    loadProducts();
-  }
+      await Promise.all([loadFarmers(), loadMilkRecords(), loadProducts()]);
+    }
 
-  document.getElementById('rateForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const rate = document.getElementById('milkRateInput').value;
-    await api('/api/rate', { method: 'PUT', body: JSON.stringify({ milk_rate: rate }) });
-    document.getElementById('rateMsg').textContent = `Updated: ₹${rate}/L`;
-  });
+    async function loadFarmers() {
+      const rows = await apiFetch('/api/farmers').catch(() => []);
+      farmersCache = Array.isArray(rows) ? rows : (rows.farmers || []);
+      const optionsHtml = farmersCache.map(f =>
+        `<option value="${f.id}">${f.name} (${f.code || f.id})</option>`
+      ).join('');
+      document.getElementById('mFarmer').innerHTML = optionsHtml;
+      document.getElementById('billFarmerSelect').innerHTML = optionsHtml;
+    }
 
-  document.getElementById('adminForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const msg = document.getElementById('adminMsg');
-    try {
-      await api('/api/admins', {
+    async function addFarmer() {
+      const msg = document.getElementById('farmerMsg');
+      msg.textContent = '';
+      try {
+        await apiFetch('/api/farmers', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: document.getElementById('fName').value.trim(),
+            code: document.getElementById('fCode').value.trim(),
+            phone: document.getElementById('fPhone').value.trim()
+          })
+        });
+        document.getElementById('fName').value = '';
+        document.getElementById('fCode').value = '';
+        document.getElementById('fPhone').value = '';
+        await loadFarmers();
+      } catch (err) {
+        msg.textContent = err.message;
+      }
+    }
+
+    async function addMilkRecord() {
+      const msg = document.getElementById('milkMsg');
+      msg.textContent = '';
+      try {
+        const liters = Number(document.getElementById('mLiters').value);
+        const rate = Number(document.getElementById('mRate').value);
+        await apiFetch('/api/milk-records', {
+          method: 'POST',
+          body: JSON.stringify({
+            farmer_id: Number(document.getElementById('mFarmer').value),
+            record_date: document.getElementById('mDate').value,
+            shift: document.getElementById('mShift').value,
+            liters,
+            rate,
+            amount: Number((liters * rate).toFixed(2))
+          })
+        });
+        document.getElementById('mLiters').value = '';
+        await loadMilkRecords();
+      } catch (err) {
+        msg.textContent = err.message;
+      }
+    }
+
+    async function loadMilkRecords() {
+      const rows = await apiFetch('/api/milk-records').catch(() => []);
+      const list = Array.isArray(rows) ? rows : (rows.records || []);
+      document.getElementById('milkTableBody').innerHTML = list.slice(0, 50).map(r => `
+        <tr>
+          <td>${String(r.record_date || r.date || '').slice(0, 10)}</td>
+          <td>${r.farmer_name || r.farmer_id}</td>
+          <td>${r.shift || ''}</td>
+          <td>${Number(r.liters || 0).toFixed(2)}</td>
+          <td>₹${Number(r.rate || 0).toFixed(2)}</td>
+          <td>₹${Number(r.amount || r.total_amount || 0).toFixed(2)}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadProducts() {
+      const rows = await apiFetch('/api/products').catch(() => []);
+      const list = Array.isArray(rows) ? rows : (rows.products || []);
+      document.getElementById('productsBody').innerHTML = list.map(p => `
+        <tr><td>${p.name}</td><td>₹${Number(p.price || p.rate || 0).toFixed(2)}</td></tr>
+      `).join('');
+    }
+
+    async function addProduct() {
+      await apiFetch('/api/products', {
         method: 'POST',
         body: JSON.stringify({
-          name: document.getElementById('admName').value,
-          username: document.getElementById('admUser').value,
-          password: document.getElementById('admPass').value
+          name: document.getElementById('pName').value.trim(),
+          price: Number(document.getElementById('pPrice').value)
         })
       });
-      msg.className = 'msg ok';
-      msg.textContent = 'Admin added!';
-      e.target.reset();
-    } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; }
-  });
+      document.getElementById('pName').value = '';
+      document.getElementById('pPrice').value = '';
+      await loadProducts();
+    }
 
-  document.getElementById('productForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const msg = document.getElementById('prodMsg');
-    try {
-      await api('/api/products', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: document.getElementById('prodName').value,
-          category: document.getElementById('prodCategory').value,
-          rate: document.getElementById('prodRate').value,
-          unit: document.getElementById('prodUnit').value
-        })
-      });
-      msg.className = 'msg ok';
-      msg.textContent = 'Product added!';
-      e.target.reset();
-      loadProducts();
-    } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; }
-  });
+    async function createUser() {
+      const msg = document.getElementById('userMsg');
+      msg.textContent = '';
+      try {
+        await apiFetch('/api/users', {
+          method: 'POST',
+          body: JSON.stringify({
+            username: document.getElementById('uName').value.trim(),
+            password: document.getElementById('uPass').value,
+            role: document.getElementById('uRole').value
+          })
+        });
+        document.getElementById('uName').value = '';
+        document.getElementById('uPass').value = '';
+        msg.style.color = '#145039';
+        msg.textContent = 'User created.';
+      } catch (err) {
+        msg.style.color = '#b42318';
+        msg.textContent = err.message;
+      }
+    }
 
-  document.getElementById('farmerForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const msg = document.getElementById('farmerMsg');
-    try {
-      await api('/api/farmers', {
-        method: 'POST',
-        body: JSON.stringify({
-          code: document.getElementById('fCode').value,
-          name: document.getElementById('fName').value,
-          password: document.getElementById('fPass').value
-        })
-      });
-      msg.className = 'msg ok';
-      msg.textContent = 'Farmer added!';
-      e.target.reset();
-      document.getElementById('fPass').value = '1234';
-      loadFarmers();
-    } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; }
-  });
+    async function addFeedDeduction() {
+      const msg = document.getElementById('billingMsg');
+      msg.textContent = '';
+      try {
+        await apiFetch('/api/feed-deductions', {
+          method: 'POST',
+          body: JSON.stringify({
+            farmer_id: Number(document.getElementById('billFarmerSelect').value),
+            deduction_date: document.getElementById('feedDate').value || document.getElementById('billTo').value,
+            item_name: document.getElementById('feedItem').value.trim() || 'Cattle Feed',
+            amount: Number(document.getElementById('feedAmount').value),
+            note: document.getElementById('feedNote').value.trim()
+          })
+        });
+        document.getElementById('feedAmount').value = '';
+        document.getElementById('feedNote').value = '';
+        await loadStatement();
+      } catch (err) {
+        msg.textContent = err.message;
+      }
+    }
 
-  document.getElementById('milkForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const msg = document.getElementById('entryMsg');
-    try {
-      await api('/api/records', {
-        method: 'POST',
-        body: JSON.stringify({
-          code: document.getElementById('entryCode').value,
-          qty: document.getElementById('entryQty').value,
-          date: document.getElementById('entryDate').value,
-          shift: document.getElementById('entryShift').value
-        })
-      });
-      msg.className = 'msg ok';
-      msg.textContent = 'Entry saved!';
-      document.getElementById('entryCode').value = '';
-      document.getElementById('entryName').value = '';
-      document.getElementById('entryQty').value = '';
-      loadRecords();
-    } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; }
-  });
+    async function loadStatement() {
+      const msg = document.getElementById('billingMsg');
+      msg.textContent = '';
+      try {
+        const farmerId = document.getElementById('billFarmerSelect').value;
+        const from = document.getElementById('billFrom').value;
+        const to = document.getElementById('billTo').value;
+        const data = await apiFetch(
+          `/api/statements/farmer?farmer_id=${encodeURIComponent(farmerId)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+        );
 
-  setLang(lang);
-  if (token) {
-    api('/api/me').then(d => { currentUser = d.user; openApp(); }).catch(() => logout());
-  }
-</script>
+        document.getElementById('slipMeta').textContent =
+          `Farmer: ${data.farmer.name} (${data.farmer.code || data.farmer.id}) | Phone: ${data.farmer.phone || '-'} | Period: ${data.from} to ${data.to}`;
+
+        const rows = data.rows || [];
+        document.getElementById('slipBody').innerHTML = rows.length
+          ? rows.map(r => `
+              <tr>
+                <td>${r.date}</td>
+                <td>${Number(r.morning.liters || 0).toFixed(2)} L</td>
+                <td>₹${Number(r.morning.amount || 0).toFixed(2)}</td>
+                <td>${Number(r.evening.liters || 0).toFixed(2)} L</td>
+                <td>₹${Number(r.evening.amount || 0).toFixed(2)}</td>
+              </tr>
+            `).join('')
+          : `<tr><td colspan="5">No milk records in selected range.</td></tr>`;
+
+        const feedItems = data.feedItems || [];
+        document.getElementById('feedListBox').innerHTML = feedItems.length
+          ? `<strong>Cattle Feed Deductions:</strong> ${feedItems.map(f =>
+              `${f.deduction_date} - ${f.item_name} (-₹${Number(f.amount).toFixed(2)})`
+            ).join(' | ')}`
+          : '';
+
+        const s = data.summary || {};
+        document.getElementById('slipSummary').innerHTML = `
+          <div><strong>Total Milk:</strong> ${Number(s.totalLiters || 0).toFixed(2)} L</div>
+          <div><strong>Gross Milk Payment:</strong> ₹${Number(s.grossMilkAmount || 0).toFixed(2)}</div>
+          <div><strong>Cattle Feed Minus (-):</strong> -₹${Number(s.feedDeductionTotal || 0).toFixed(2)}</div>
+          <div><strong>Net Payable:</strong> ₹${Number(s.netPayable || 0).toFixed(2)}</div>
+        `;
+      } catch (err) {
+        msg.textContent = err.message;
+      }
+    }
+
+    if (getToken()) {
+      apiFetch('/api/me').then(me => {
+        currentUser = me.user || me;
+        showApp();
+      }).catch(() => logout());
+    }
+  </script>
 </body>
 </html>
